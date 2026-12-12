@@ -124,6 +124,42 @@ body {
   transform: translateY(0);
 }
 
+.marketing-fallback {
+  width: min(42rem, calc(100% - 2.5rem));
+  min-height: calc(100svh - 8rem);
+  display: flex;
+  margin-inline: auto;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  color: var(--foreground);
+}
+
+.marketing-fallback > span {
+  color: var(--brand-leaf);
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.marketing-fallback h1 {
+  margin: 0.75rem 0;
+  font-size: clamp(2.25rem, 8vw, 4.5rem);
+  letter-spacing: -0.055em;
+}
+
+.marketing-fallback p {
+  max-width: 36rem;
+  color: var(--muted-foreground);
+  line-height: 1.7;
+}
+
+.marketing-fallback a {
+  margin-top: 1rem;
+  color: var(--brand-primary);
+  font-weight: 850;
+}
+
 body,
 button,
 a {

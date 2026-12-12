@@ -17,6 +17,7 @@ import { LogOut } from "lucide-react";
 
 export function SiteHeader() {
   const [isOpen, setIsOpen] = React.useState(false);
+  const [openDropdown, setOpenDropdown] = React.useState<string | null>(null);
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
@@ -48,7 +49,13 @@ export function SiteHeader() {
 
           <div className="desktop-nav">
             {NAV_LINKS.map((group) => (
-              <DropdownMenu.Root key={group.name}>
+              <DropdownMenu.Root
+                key={group.name}
+                open={openDropdown === group.name}
+                onOpenChange={(open) =>
+                  setOpenDropdown(open ? group.name : null)
+                }
+              >
                 <DropdownMenu.Trigger asChild>
                   <button className="desktop-nav__trigger" type="button">
                     {group.trigger}
@@ -74,7 +81,11 @@ export function SiteHeader() {
                       className="desktop-nav__content"
                     >
                       {group.children.map((child) => (
-                        <DropdownMenu.Item key={child.name} asChild>
+                        <DropdownMenu.Item
+                          key={child.name}
+                          asChild
+                          onSelect={() => setOpenDropdown(null)}
+                        >
                           <Link
                             prefetch
                             href={resolveMarketingHref(child.href)}
