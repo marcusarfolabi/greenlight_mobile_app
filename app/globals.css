@@ -1255,7 +1255,7 @@ body {
   top: 0;
   bottom: 0;
   left: 0;
-  width: min(17.5rem, 86vw);
+  width: min(14rem, 78vw);
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--border-medium);
@@ -1452,13 +1452,14 @@ body {
 
 .dashboard-content {
   min-width: 0;
+  padding-inline: 1rem;
 }
 
 .host-page {
   width: 100%;
   max-width: 84rem;
   margin-inline: auto;
-  padding: 1.25rem 1rem 5.5rem;
+  padding: 1.25rem 0 5.5rem;
 }
 
 .host-page--narrow {
@@ -2184,8 +2185,13 @@ body {
 }
 
 @media (min-width: 640px) {
-  .host-page {
+  .dashboard-content,
+  .player-content {
     padding-inline: 1.5rem;
+  }
+
+  .host-page {
+    padding-inline: 0;
   }
 
   .host-page__header {
@@ -2210,8 +2216,13 @@ body {
 }
 
 @media (min-width: 768px) {
+  .dashboard-content,
+  .player-content {
+    padding-inline: 2rem;
+  }
+
   .dashboard-shell {
-    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-columns: 13.5rem minmax(0, 1fr);
   }
 
   .dashboard-shell--collapsed {
@@ -2298,7 +2309,7 @@ body {
 
 
   .host-page {
-    padding: 2rem 2rem 5.5rem;
+    padding: 2rem 0 5.5rem;
   }
 }
 
@@ -6399,6 +6410,7 @@ a:focus-visible {
 
 .player-content {
   min-height: calc(100svh - 4.25rem);
+  padding-inline: 1rem;
   padding-bottom: 6.25rem;
 }
 
@@ -6444,7 +6456,7 @@ a:focus-visible {
 .player-page {
   width: min(68rem, 100%);
   margin-inline: auto;
-  padding: 1.25rem 1rem 2rem;
+  padding: 1.25rem 0 2rem;
 }
 
 .player-page--narrow {
@@ -6801,7 +6813,7 @@ a:focus-visible {
 
 @media (min-width: 640px) {
   .player-page {
-    padding: 1.75rem 1.5rem 2.5rem;
+    padding: 1.75rem 0 2.5rem;
   }
 
   .player-page__header {
@@ -6850,11 +6862,12 @@ a:focus-visible {
   }
 
   .player-content {
+    padding-inline: 2rem;
     padding-bottom: 2rem;
   }
 
   .player-page {
-    padding: 2rem 2rem 3rem;
+    padding: 2rem 0 3rem;
   }
 }
 

@@ -23,11 +23,11 @@ import { useAuthStore } from "../../stores/use-auth-store";
 import { getRoleHome, isRoleAllowed } from "../../lib/auth-routing";
 
 const navItems = [
-  { href: "/dashboard", label: "Overview", icon: BarChart3 },
-  { href: "/dashboard/arenas", label: "Arenas", icon: Gamepad2 },
-  { href: "/dashboard/players", label: "Participants", icon: Users },
-  { href: "/dashboard/billing", label: "Billing", icon: CreditCard },
-  { href: "/dashboard/profile", label: "Profile", icon: UserRound },
+  { href: "/host", label: "Overview", icon: BarChart3 },
+  { href: "/host/arenas", label: "Arenas", icon: Gamepad2 },
+  { href: "/host/players", label: "Participants", icon: Users },
+  { href: "/host/billing", label: "Billing", icon: CreditCard },
+  { href: "/host/profile", label: "Profile", icon: UserRound },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -104,11 +104,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="dashboard-settings">
           <span className="dashboard-settings__heading">Settings</span>
           {[
-            { href: "/dashboard/settings/branding", label: "Branding", icon: Settings },
-            { href: "/dashboard/settings/visibility", label: "Visibility", icon: Trophy },
-            { href: "/dashboard/settings/wallet", label: "Wallet", icon: Wallet },
-            { href: "/dashboard/settings/payouts", label: "Payouts", icon: CreditCard },
-            { href: "/dashboard/settings/ai-usage", label: "AI usage", icon: BarChart3 },
+            { href: "/host/settings/branding", label: "Branding", icon: Settings },
+            { href: "/host/settings/visibility", label: "Visibility", icon: Trophy },
+            { href: "/host/settings/wallet", label: "Wallet", icon: Wallet },
+            { href: "/host/settings/payouts", label: "Payouts", icon: CreditCard },
+            { href: "/host/settings/ai-usage", label: "AI usage", icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
             return (

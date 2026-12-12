@@ -1,7 +1,7 @@
 import type { AuthUser } from "./auth-api";
 
 export function getRoleHome(role: AuthUser["role"] | null | undefined) {
-  if (role === "host") return "/dashboard";
+  if (role === "host") return "/host";
   if (role === "superadmin") return "/admin";
   return "/player";
 }
