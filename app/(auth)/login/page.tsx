@@ -8,6 +8,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { googleLogin, login } from "../../lib/auth-api";
 import { useAuthStore } from "../../stores/use-auth-store";
 import { SocialAuthButtons } from "../../components/auth/social-auth-buttons";
+import { getRoleHome } from "../../lib/auth-routing";
 
 function getErrorMessage(error: unknown) {
   if (typeof error === "object" && error !== null && "response" in error) {
@@ -76,7 +77,7 @@ export default function LoginPage() {
         googleLogin(response.credential, "user")
           .then((result) => {
             setAuth(result.user, result.access_token, result.refresh_token);
-            router.push("/");
+            router.replace(getRoleHome(result.user.role));
           })
           .catch((caught) => {
             setError(getErrorMessage(caught));
@@ -101,7 +102,7 @@ export default function LoginPage() {
     try {
       const result = await login(username.trim(), password);
       setAuth(result.user, result.access_token, result.refresh_token);
-      router.push("/");
+      router.replace(getRoleHome(result.user.role));
     } catch (caught) {
       setError(getErrorMessage(caught));
     } finally {

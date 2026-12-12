@@ -27,6 +27,7 @@ export const useAuthStore = create<AuthStore>()(
       setAuth: (user, accessToken, refreshToken) => {
         if (typeof document !== "undefined") {
           document.cookie = `auth_token=${accessToken}; path=/; max-age=21600; SameSite=Lax`;
+          document.cookie = `auth_role=${encodeURIComponent(user.role)}; path=/; max-age=21600; SameSite=Lax`;
         }
         set({ user, accessToken, refreshToken });
       },
@@ -39,6 +40,8 @@ export const useAuthStore = create<AuthStore>()(
         if (typeof document !== "undefined") {
           document.cookie =
             "auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
+          document.cookie =
+            "auth_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
         }
         if (typeof window !== "undefined") {
           window.localStorage.clear();

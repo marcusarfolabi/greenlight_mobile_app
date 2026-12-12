@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { linkedInLogin } from "../../../lib/auth-api";
 import { useAuthStore } from "../../../stores/use-auth-store";
+import { getRoleHome } from "../../../lib/auth-routing";
 
 function LinkedInCallbackContent() {
   const searchParams = useSearchParams();
@@ -38,7 +39,7 @@ function LinkedInCallbackContent() {
         setAuth(result.user, result.access_token, result.refresh_token);
         localStorage.removeItem("oauth_state");
         localStorage.removeItem("oauth_role");
-        router.replace("/");
+        router.replace(getRoleHome(result.user.role));
       })
       .catch(() => {
         queueMicrotask(() =>

@@ -19,6 +19,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/use-auth-store";
+import { getRoleHome, isRoleAllowed } from "../../lib/auth-routing";
 
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: BarChart3 },
@@ -39,6 +40,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (hydrated && !user) router.replace("/login");
+    if (hydrated && user && !isRoleAllowed(user.role, "host")) {
+      router.replace(getRoleHome(user.role));
+    }
   }, [hydrated, router, user]);
 
   const logout = async () => {

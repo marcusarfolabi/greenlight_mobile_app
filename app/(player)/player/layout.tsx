@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "../../stores/use-auth-store";
+import { getRoleHome, isRoleAllowed } from "../../lib/auth-routing";
 
 const navItems = [
   { href: "/player", label: "Home", icon: Home, exact: true },
@@ -36,6 +37,9 @@ export default function PlayerLayout({
 
   useEffect(() => {
     if (hydrated && !user) router.replace("/login");
+    if (hydrated && user && !isRoleAllowed(user.role, "player")) {
+      router.replace(getRoleHome(user.role));
+    }
   }, [hydrated, router, user]);
 
   const logout = async () => {

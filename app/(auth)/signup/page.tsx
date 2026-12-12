@@ -25,6 +25,7 @@ import { useAuthStore } from "../../stores/use-auth-store";
 import { resolveMarketingHref } from "../../lib/urls";
 import { PhoneCountrySelect } from "../../components/common/PhoneCountrySelect";
 import { SocialAuthButtons } from "../../components/auth/social-auth-buttons";
+import { getRoleHome } from "../../lib/auth-routing";
 
 type Step = "role" | "details" | "verify";
 
@@ -415,7 +416,7 @@ function SignupContent() {
         )
           .then((result) => {
             setAuth(result.user, result.access_token, result.refresh_token);
-            router.push("/");
+            router.replace(getRoleHome(result.user.role));
           })
           .catch((caught) => setError(getErrorMessage(caught)))
           .finally(() => setIsSubmitting(false));
