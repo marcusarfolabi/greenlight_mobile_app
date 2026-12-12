@@ -64,6 +64,12 @@ export function PhoneCountrySelect({
     return () => document.removeEventListener("keydown", handleEscape);
   }, []);
 
+  const selectCountry = (option: PhoneCountryOption) => {
+    onChange(option.value);
+    setSearch("");
+    setIsOpen(false);
+  };
+
   return (
     <div className="phone-country-select" ref={containerRef}>
       <button
@@ -123,11 +129,15 @@ export function PhoneCountrySelect({
                     : "phone-country-select__option"
                 }
                 key={option.value}
-                onClick={() => {
-                  onChange(option.value);
-                  setSearch("");
-                  setIsOpen(false);
+                onPointerUp={(event) => {
+                  event.preventDefault();
+                  selectCountry(option);
                 }}
+                onTouchEnd={(event) => {
+                  event.preventDefault();
+                  selectCountry(option);
+                }}
+                onClick={() => selectCountry(option)}
               >
                 <Image
                   src={`https://flagcdn.com/w40/${option.value}.png`}
