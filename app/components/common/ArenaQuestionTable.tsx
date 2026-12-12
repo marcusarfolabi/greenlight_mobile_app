@@ -23,10 +23,14 @@ export function ArenaQuestionTable({
   questions,
   onChange,
   editable = false,
+  selectedIndex,
+  onSelect,
 }: {
   questions: EditableArenaQuestion[];
   onChange?: (questions: EditableArenaQuestion[]) => void;
   editable?: boolean;
+  selectedIndex?: number;
+  onSelect?: (index: number) => void;
 }) {
   const updateQuestion = (
     index: number,
@@ -52,7 +56,19 @@ export function ArenaQuestionTable({
   return (
     <div className="arena-question-table">
       {questions.map((question, index) => (
-        <article className="arena-question-row" key={question.id || index}>
+        <article
+          className={`arena-question-row${selectedIndex === index ? " arena-question-row--selected" : ""}${onSelect ? " arena-question-row--selectable" : ""}`}
+          key={question.id || index}
+          role={onSelect ? "button" : undefined}
+          tabIndex={onSelect ? 0 : undefined}
+          onClick={() => onSelect?.(index)}
+          onKeyDown={(event) => {
+            if (onSelect && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              onSelect(index);
+            }
+          }}
+        >
           <div className="arena-question-row__number">
             {String(index + 1).padStart(2, "0")}
           </div>

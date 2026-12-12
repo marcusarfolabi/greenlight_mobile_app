@@ -17,6 +17,7 @@ import {
   leaveLobby,
   leaveLobbyBeacon,
   type LobbyPlayer,
+  validateAccessCode,
 } from "../../lib/play-api";
 
 interface LobbyStatePlayer {
@@ -84,9 +85,6 @@ function GameLobbyContent() {
       return null;
     }
   }, []);
-  const cleanupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isLeavingRef = useRef(false);
-
   const playJoinSound = useCallback(() => {
     if (!joinSoundRef.current) {
       joinSoundRef.current = new Audio("/audios/join.mp3");
@@ -157,39 +155,6 @@ function GameLobbyContent() {
   }, [pin, getStoredPlayerId]);
 
   useEffect(() => {
-    if (cleanupTimerRef.current) {
-      clearTimeout(cleanupTimerRef.current);
-      cleanupTimerRef.current = null;
-    }
-
-    const handlePageHide = () => {
-      if (isLeavingRef.current) return;
-      const storedPlayerId = getStoredPlayerId();
-      if (storedPlayerId) {
-        leaveLobbyBeacon(pin, storedPlayerId);
-      }
-      clearArenaSessionStorage();
-    };
-
-    window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("beforeunload", handlePageHide);
-
-    return () => {
-      window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("beforeunload", handlePageHide);
-      cleanupTimerRef.current = setTimeout(() => {
-        if (
-          !isLeavingRef.current &&
-          getStoredPlayerId()
-        ) {
-          leaveLobbyBeacon(pin, getStoredPlayerId() as number | string);
-        }
-        clearArenaSessionStorage();
-      }, 800);
-    };
-  }, [pin, getStoredPlayerId]);
-
-  useEffect(() => {
     if (!pin) {
       router.replace("/play");
       return;
@@ -209,6 +174,23 @@ function GameLobbyContent() {
 
     const loadLobby = async () => {
       try {
+        const savedStyle =
+          localStorage.getItem(`player_avatar_style_${queryName}`) ||
+          DICEBEAR_GAMY_STYLES[0];
+        const joined = await validateAccessCode(pin, queryName, savedStyle);
+        playerIdRef.current = String(joined.player_id);
+        localStorage.setItem(
+          "active_arena_session",
+          JSON.stringify({
+            player_id: joined.player_id,
+            player_username: joined.player_username,
+            arena_id: joined.arena_id,
+            joined_at: Date.now(),
+          }),
+        );
+        localStorage.setItem("current_access_code", pin);
+        localStorage.setItem("current_player_name", joined.player_username);
+
         const info = await getLobbyInfo(pin);
         if (!mounted) return;
         const lobbyPlayers = mapPlayers(info.players || []);
@@ -229,12 +211,11 @@ function GameLobbyContent() {
         }
       } catch (error) {
         console.error("Failed to load lobby", error);
-        clearArenaSessionStorage();
-        router.replace(`/play?access_code=${encodeURIComponent(pin)}`);
       }
     };
 
     const connect = () => {
+      if (!mounted || document.hidden) return;
       const socket = new WebSocket(buildLobbyWebSocketUrl(pin));
       wsRef.current = socket;
 
@@ -283,14 +264,14 @@ function GameLobbyContent() {
               setCountdownValue(countdown);
               if (countdown === 0) {
                 router.replace(
-                  `/play/start?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
+                  `/play/quiz?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
                 );
               }
             }
           }
           if (message.type === "game_start") {
             router.replace(
-              `/play/start?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
+              `/play/quiz?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
             );
           }
         } catch (error) {
@@ -307,11 +288,16 @@ function GameLobbyContent() {
 
     void loadLobby();
     connect();
+    const handleVisibility = () => {
+      if (!document.hidden && wsRef.current?.readyState !== WebSocket.OPEN) connect();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       mounted = false;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       wsRef.current?.close();
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [pin, queryName, router, playJoinSound]);
 
@@ -377,11 +363,6 @@ function GameLobbyContent() {
   };
 
   const exitLobby = async () => {
-    isLeavingRef.current = true;
-    if (cleanupTimerRef.current) {
-      clearTimeout(cleanupTimerRef.current);
-      cleanupTimerRef.current = null;
-    }
     try {
       const storedPlayerId = getStoredPlayerId();
       if (storedPlayerId) {

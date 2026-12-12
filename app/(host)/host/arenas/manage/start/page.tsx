@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Play, Share2, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
@@ -10,6 +10,7 @@ import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
 import { ArenaSelect } from "@/app/components/common/ArenaSelect";
 
 function StartContent() {
+  const router = useRouter();
   const arenaId = useSearchParams().get("arenaId") || "";
   const [arena, setArena] = useState<ArenaDetail | null>(null);
   const [lobby, setLobby] = useState<ArenaLobby | null>(null);
@@ -38,6 +39,7 @@ function StartContent() {
 
     let mounted = true;
     const connect = () => {
+      if (!mounted || document.hidden) return;
       const socket = new WebSocket(buildLobbyWebSocketUrl(String(arena.access_code)));
       socketRef.current = socket;
       socket.onmessage = (event) => {
@@ -68,16 +70,28 @@ function StartContent() {
     };
 
     connect();
+    const handleVisibility = () => {
+      if (!document.hidden && socketRef.current?.readyState !== WebSocket.OPEN) connect();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       window.clearInterval(interval);
       mounted = false;
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
       socketRef.current?.close();
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [arena]);
   const startCountdown = async () => {
-    await hostApi.startArenaCountdown(arenaId, countdownSeconds);
+    try {
+      await hostApi.startArenaCountdown(arenaId, countdownSeconds);
+      router.replace(
+        `/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}&countdown=${countdownSeconds}`,
+      );
+    } catch {
+      // Keep the host on the lobby if the countdown could not start.
+    }
   };
   const shareJoinUrl = async () => {
     if (!joinUrl) return;

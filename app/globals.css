@@ -1934,6 +1934,21 @@ body {
   background: linear-gradient(145deg, color-mix(in srgb, var(--brand-primary) 3%, var(--background)), var(--background));
 }
 
+.arena-question-row--selectable {
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.arena-question-row--selectable:hover {
+  border-color: var(--brand-primary);
+  transform: translateY(-1px);
+}
+
+.arena-question-row--selected {
+  border-color: var(--brand-primary);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--brand-primary) 10%, var(--background)), var(--background));
+}
+
 .arena-question-row:has(.arena-select__menu) {
   z-index: 60;
 }
@@ -2909,6 +2924,291 @@ body {
 .host-control__buttons svg {
   width: 1.1rem;
   color: var(--brand-primary);
+}
+
+.arena-control-countdown {
+  min-height: 14rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.35rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 1rem;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--brand-primary) 8%, var(--background)), var(--background));
+  text-align: center;
+}
+
+.arena-control-countdown span,
+.arena-control-questions__heading span {
+  color: var(--muted-foreground);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.arena-control-countdown strong {
+  color: var(--brand-primary);
+  font-size: clamp(4rem, 18vw, 7rem);
+  line-height: 1;
+}
+
+.arena-control-countdown p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+}
+
+.arena-control-layout {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.arena-control__buttons {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.arena-control__buttons button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.arena-control-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  color: var(--muted-foreground);
+  font-size: 0.62rem;
+  font-weight: 850;
+}
+
+.arena-control-status span {
+  padding: 0.25rem 0.45rem;
+  border-radius: 999px;
+  background: var(--hover-subtle);
+}
+
+.arena-control-status__live {
+  color: var(--brand-primary);
+}
+
+.arena-control-questions {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.arena-control-questions__heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.arena-control-questions__heading h2 {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+}
+
+.arena-control-questions__heading button {
+  min-height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.62rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.arena-control-questions__heading button svg {
+  width: 0.85rem;
+  color: var(--brand-primary);
+}
+
+.arena-control-scoreboard {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.85rem;
+}
+
+.arena-control-scoreboard > span {
+  color: var(--muted-foreground);
+  font-size: 0.62rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.arena-control-scoreboard article {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  font-size: 0.68rem;
+}
+
+.arena-control-scoreboard article strong,
+.arena-control-scoreboard article b {
+  color: var(--brand-primary);
+}
+
+.arena-control-leaderboard,
+.arena-control-questions {
+  min-width: 0;
+  border: 1px solid var(--border-medium);
+  border-radius: 1rem;
+  background: var(--background);
+  overflow: hidden;
+}
+
+.arena-control-leaderboard {
+  max-height: 38rem;
+  overflow-y: auto;
+}
+
+.arena-control-leaderboard__heading {
+  min-height: 4.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border-medium);
+}
+
+.arena-control-leaderboard__heading > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.arena-control-leaderboard__heading span {
+  color: var(--brand-primary);
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.arena-control-leaderboard__heading h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.arena-control-leaderboard__heading > svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--brand-primary);
+}
+
+.arena-control-leaderboard__list {
+  display: grid;
+}
+
+.arena-control-leaderboard__row {
+  min-height: 4.75rem;
+  display: grid;
+  grid-template-columns: 1.75rem 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.arena-control-leaderboard__row:last-child {
+  border-bottom: 0;
+}
+
+.arena-control-leaderboard__rank {
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hover-subtle);
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+}
+
+.arena-control-leaderboard__avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+  color: var(--brand-primary);
+  font-size: 0.72rem;
+  font-weight: 950;
+}
+
+.arena-control-leaderboard__player {
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.arena-control-leaderboard__player strong,
+.arena-control-leaderboard__player small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-control-leaderboard__player strong {
+  font-size: 0.72rem;
+}
+
+.arena-control-leaderboard__player small {
+  color: var(--muted-foreground);
+  font-size: 0.58rem;
+}
+
+.arena-control-leaderboard__row > b {
+  color: var(--brand-primary);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.arena-control-leaderboard__empty {
+  min-height: 13rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.35rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.arena-control-leaderboard__empty svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--brand-primary);
+}
+
+.arena-control-leaderboard__empty strong {
+  font-size: 0.78rem;
+}
+
+.arena-control-leaderboard__empty p {
+  max-width: 13rem;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 768px) {
+  .arena-control-layout {
+    grid-template-columns: minmax(15rem, 0.65fr) minmax(18rem, 1.25fr) minmax(15rem, 0.75fr);
+    align-items: start;
+  }
 }
 
 .host-plan-card {
