@@ -63,6 +63,7 @@ function GameLobbyContent() {
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [volume, setVolume] = useState(8);
   const [waitingDots, setWaitingDots] = useState(".");
+  const [countdownValue, setCountdownValue] = useState<number | null>(null);
   const [joinUrl, setJoinUrl] = useState(
     `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`,
   );
@@ -273,6 +274,24 @@ function GameLobbyContent() {
             }
             previousPlayerCountRef.current = lobbyPlayers.length;
             setPlayers(lobbyPlayers);
+          }
+          if (message.type === "countdown") {
+            const countdown = Number(
+              (message.payload as { countdown?: number } | undefined)?.countdown,
+            );
+            if (Number.isFinite(countdown)) {
+              setCountdownValue(countdown);
+              if (countdown === 0) {
+                router.replace(
+                  `/play/start?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
+                );
+              }
+            }
+          }
+          if (message.type === "game_start") {
+            router.replace(
+              `/play/start?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
+            );
           }
         } catch (error) {
           console.error("Invalid lobby websocket message", error);
@@ -549,8 +568,18 @@ function GameLobbyContent() {
             <span />
           </motion.div>
           <div>
-            <strong>Waiting for players{waitingDots}</strong>
-            <p>The host is getting the arena ready. You&apos;re already in.</p>
+            <strong>
+              {countdownValue === null
+                ? `Waiting for players${waitingDots}`
+                : countdownValue > 0
+                  ? `Starting in ${countdownValue}`
+                  : "Starting now"}
+            </strong>
+            <p>
+              {countdownValue === null
+                ? "The host is getting the arena ready. You’re already in."
+                : "Get ready. The arena is starting."}
+            </p>
           </div>
         </div>
 

@@ -61,6 +61,7 @@ export type ArenaLobby = {
     id: number | null;
     username: string | null;
     avatar?: string | null;
+    joined_at?: string | null;
   }>;
   total_players: number;
   lobby_waiting_time: number;
@@ -85,6 +86,58 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+let refreshPromise: Promise<string> | null = null;
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const status = error.response?.status;
+    const originalRequest = error.config as
+      | (typeof error.config & { _retry?: boolean })
+      | undefined;
+
+    if (status !== 401 || originalRequest?._retry) {
+      return Promise.reject(error);
+    }
+
+    originalRequest._retry = true;
+    try {
+      if (!refreshPromise) {
+        refreshPromise = (async () => {
+          const stored = localStorage.getItem("auth-storage");
+          if (!stored) throw new Error("Missing auth session");
+          const parsed = JSON.parse(stored) as {
+            state?: { accessToken?: string; refreshToken?: string };
+          };
+          const refreshToken = parsed.state?.refreshToken;
+          if (!refreshToken) throw new Error("Missing refresh token");
+
+          const refreshResponse = await axios.post(
+            `${api.defaults.baseURL}/auth/refresh-token`,
+            undefined,
+            { headers: { Authorization: `Bearer ${refreshToken}` } },
+          );
+          const nextAccessToken = String(refreshResponse.data.access_token);
+          parsed.state = { ...parsed.state, accessToken: nextAccessToken };
+          localStorage.setItem("auth-storage", JSON.stringify(parsed));
+          return nextAccessToken;
+        })();
+      }
+
+      const accessToken = await refreshPromise;
+      originalRequest.headers = {
+        ...originalRequest.headers,
+        Authorization: `Bearer ${accessToken}`,
+      };
+      return api(originalRequest);
+    } catch {
+      return Promise.reject(error);
+    } finally {
+      refreshPromise = null;
+    }
+  },
+);
 
 export const hostApi = {
   async listArenas(skip = 0, limit = 10) {

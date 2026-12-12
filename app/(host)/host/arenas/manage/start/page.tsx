@@ -1,15 +1,22 @@
 "use client";
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Play, Users } from "lucide-react";
+import { Play, Share2, Users } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
+import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
+import { ArenaSelect } from "@/app/components/common/ArenaSelect";
 
 function StartContent() {
   const arenaId = useSearchParams().get("arenaId") || "";
   const [arena, setArena] = useState<ArenaDetail | null>(null);
   const [lobby, setLobby] = useState<ArenaLobby | null>(null);
+  const [joinUrl, setJoinUrl] = useState("");
+  const [countdownSeconds, setCountdownSeconds] = useState(30);
+  const socketRef = useRef<WebSocket | null>(null);
+  const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!arenaId) return;
     hostApi.getArena(arenaId).then((data) => {
@@ -19,14 +26,173 @@ function StartContent() {
   }, [arenaId]);
   useEffect(() => {
     if (!arena?.access_code) return;
+    const url =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/play?access_code=${encodeURIComponent(arena.access_code)}`
+        : `https://greenlightquiz.com/play?access_code=${encodeURIComponent(arena.access_code)}`;
+    queueMicrotask(() => setJoinUrl(url));
+
     const interval = window.setInterval(() => {
       hostApi.getArenaLobby(arena.access_code!).then(setLobby).catch(() => undefined);
     }, 5000);
-    return () => window.clearInterval(interval);
+
+    let mounted = true;
+    const connect = () => {
+      const socket = new WebSocket(buildLobbyWebSocketUrl(String(arena.access_code)));
+      socketRef.current = socket;
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data) as {
+            type?: string;
+            payload?: ArenaLobby;
+          };
+          if (message.type === "lobby_update" && message.payload) {
+            setLobby((current) => ({
+              ...(current || {
+                total_players: 0,
+                lobby_waiting_time: 30,
+                players: [],
+              }),
+              ...message.payload,
+            }));
+          }
+        } catch {
+          // Ignore malformed websocket events.
+        }
+      };
+      socket.onclose = () => {
+        if (mounted) {
+          reconnectRef.current = setTimeout(connect, 2000);
+        }
+      };
+    };
+
+    connect();
+
+    return () => {
+      window.clearInterval(interval);
+      mounted = false;
+      if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      socketRef.current?.close();
+    };
   }, [arena]);
   const startCountdown = async () => {
-    await hostApi.startArenaCountdown(arenaId, 30);
+    await hostApi.startArenaCountdown(arenaId, countdownSeconds);
   };
-  return <main id={`arena-start-${arenaId}`} className="host-page"><ArenaBackButton arenaId={arenaId} /><header id="arena-start-header" className="host-page__header"><div><h1>{arena?.arena_name || "Start arena"}</h1><p>Open the lobby and wait for participants.</p></div></header><section id="arena-start-lobby" className="host-lobby"><div className="host-lobby__pin"><span>Lobby access</span><strong>{arena ? `#${arena.access_code}` : "• • • •"}</strong></div><div className="host-lobby__status"><Users /><span><strong>{lobby?.total_players ?? 0} players</strong><small>Waiting in lobby</small></span></div><button type="button" className="host-primary-button" onClick={startCountdown}><Play /> Start countdown</button><Link className="host-primary-button" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /> Open control room</Link></section></main>;
+  const shareJoinUrl = async () => {
+    if (!joinUrl) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `Join ${arena?.arena_name || "the arena"}`,
+          text: `Join with access code ${arena?.access_code}`,
+          url: joinUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(joinUrl);
+      }
+    } catch {
+      // Sharing was cancelled or unavailable.
+    }
+  };
+
+  const formatJoinTime = (joinedAt?: string | null) => {
+    if (!joinedAt) return "Just joined";
+    const date = new Date(joinedAt);
+    if (Number.isNaN(date.getTime())) return "Just joined";
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const dayDifference = Math.round(
+      (startOfToday.getTime() - startOfDate.getTime()) / 86400000,
+    );
+    const time = date.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+
+    if (dayDifference === 0) return `Today · ${time}`;
+    if (dayDifference === 1) return `Yesterday · ${time}`;
+    if (dayDifference > 1 && dayDifference < 7) {
+      const weekday = date.toLocaleDateString([], { weekday: "short" });
+      return `${weekday} · ${time}`;
+    }
+
+    const day = date.getDate();
+    const month = date.toLocaleDateString([], { month: "short" });
+    const year = date.getFullYear();
+    return `${day}${day === 11 || day === 12 || day === 13 ? "th" : day % 10 === 1 ? "st" : day % 10 === 2 ? "nd" : day % 10 === 3 ? "rd" : "th"} ${month} ${year} · ${time}`;
+  };
+
+  return (
+    <main id={`arena-start-${arenaId}`} className="host-page">
+      <ArenaBackButton arenaId={arenaId} />
+      <header id="arena-start-header" className="host-page__header">
+        <div><h1>{arena?.arena_name || "Start arena"}</h1><p>Open the lobby and wait for participants.</p></div>
+      </header>
+
+      <section id="arena-start-lobby" className="arena-lobby-grid">
+        <article className="arena-lobby-qr">
+          <div className="arena-lobby-qr__code">
+            {joinUrl ? <QRCodeSVG value={joinUrl} size={184} level="M" marginSize={1} /> : <div className="arena-lobby-qr__loading" />}
+          </div>
+          <div className="arena-lobby-qr__body">
+            <span>Lobby access</span>
+            <strong>{arena ? `#${arena.access_code}` : "• • • •"}</strong>
+            <button type="button" className="arena-lobby-qr__share" onClick={shareJoinUrl} disabled={!joinUrl}>
+              <Share2 /> Share invite
+            </button>
+          </div>
+        </article>
+
+        <article className="arena-lobby-participants">
+          <div className="arena-lobby-participants__header">
+            <div><span>Waiting room</span><h2>Participants</h2></div>
+            <span className="arena-lobby-participants__count"><Users /> {lobby?.total_players ?? 0}</span>
+          </div>
+          {lobby?.players?.length ? (
+            <div className="arena-lobby-participants__list">
+              {lobby.players.map((player, index) => (
+                <article className="arena-lobby-player" key={player.id ?? `${player.username}-${index}`}>
+                  <span className="arena-lobby-player__avatar">
+                    {player.username?.trim().slice(0, 1).toUpperCase() || "P"}
+                  </span>
+                  <div>
+                    <strong>{player.username || `Player ${index + 1}`}</strong>
+                    <small>Joined {formatJoinTime(player.joined_at)}</small>
+                  </div>
+                  <span className="arena-lobby-player__live" aria-label="Live" />
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="arena-lobby-participants__empty">
+              <Users />
+              <strong>Waiting for players</strong>
+              <p>Share the QR code or lobby PIN to let players join.</p>
+            </div>
+          )}
+        </article>
+      </section>
+
+      <div className="arena-lobby-actions">
+        <div className="arena-lobby-countdown">
+          <ArenaSelect
+            label="Countdown"
+            name="countdown_seconds"
+            value={String(countdownSeconds)}
+            onChange={(value) => setCountdownSeconds(Number(value))}
+            options={Array.from({ length: 12 }, (_, index) => {
+              const seconds = (index + 1) * 5;
+              return { value: String(seconds), label: `${seconds}s` };
+            })}
+          />
+          <button type="button" className="host-primary-button" onClick={startCountdown}><Play /> Start countdown </button>
+        </div>
+        <Link className="arena-lobby-actions__secondary" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /> Open control room</Link>
+      </div>
+    </main>
+  );
 }
 export default function StartPage() { return <Suspense fallback={<main className="host-page" />}><StartContent /></Suspense>; }

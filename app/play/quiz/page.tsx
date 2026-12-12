@@ -1,0 +1,163 @@
+"use client";
+
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Check, Clock3 } from "lucide-react";
+import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
+import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
+
+type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
+
+function QuizContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pin = searchParams.get("access_code") || "";
+  const playerName = searchParams.get("name") || "";
+  const [arena, setArena] = useState<ArenaDetail | null>(null);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const socketRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    if (!pin) {
+      router.replace("/play");
+      return;
+    }
+
+    let mounted = true;
+    const stored = localStorage.getItem("active_arena_session");
+    let arenaId = "";
+    try {
+      arenaId = stored ? (JSON.parse(stored).arena_id as string) : "";
+    } catch {
+      arenaId = "";
+    }
+
+    if (arenaId) {
+      hostApi.getArena(arenaId)
+        .then((data) => {
+          if (mounted) setArena(data);
+        })
+        .catch(() => {
+          if (mounted) setError("Could not load the arena questions.");
+        });
+    } else {
+      queueMicrotask(() =>
+        setError("Arena session information is missing."),
+      );
+    }
+
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const connect = () => {
+      const socket = new WebSocket(buildLobbyWebSocketUrl(pin));
+      socketRef.current = socket;
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data) as {
+            type?: string;
+            payload?: {
+              question_index?: number;
+              current_question?: QuizQuestion;
+              question?: QuizQuestion;
+            };
+          };
+          if (message.type === "game_state_sync" && message.payload?.current_question) {
+            setQuestionIndex(message.payload.question_index || 0);
+            setArena((current) => current
+              ? { ...current, questions: [message.payload?.current_question as QuizQuestion] }
+              : current);
+          }
+          if (message.type === "question_display") {
+            const question = message.payload?.question;
+            if (question) {
+              setArena((current) => current
+                ? { ...current, questions: [question] }
+                : current);
+              setSelectedAnswer(null);
+            }
+          }
+          if (message.type === "arena_concluded") {
+            router.replace(`/player/rewards`);
+          }
+        } catch {
+          // Ignore malformed websocket events.
+        }
+      };
+      socket.onclose = () => {
+        if (mounted) reconnectTimer = setTimeout(connect, 2000);
+      };
+    };
+    connect();
+
+    return () => {
+      mounted = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      socketRef.current?.close();
+    };
+  }, [pin, router]);
+
+  const question = arena?.questions?.[questionIndex] || arena?.questions?.[0];
+
+  const submitAnswer = (optionIndex: number) => {
+    if (selectedAnswer !== null || !question) return;
+    setSelectedAnswer(optionIndex);
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({
+        type: "player_answer",
+        payload: {
+          question_id: question.id,
+          answer_selected: optionIndex,
+          is_correct: optionIndex === question.correct_option_index,
+          time_taken: 0,
+          question_time_limit: question.time_limit_seconds,
+          max_points: question.point_value,
+        },
+      }));
+    }
+  };
+
+  return (
+    <main id="game-quiz" className="game-quiz">
+      {error ? (
+        <div className="game-quiz__error" role="alert">{error}</div>
+      ) : !question ? (
+        <div className="game-quiz__waiting">
+          <Clock3 />
+          <h1>Waiting for the first question</h1>
+          <p>{playerName ? `${playerName}, stay ready.` : "Stay ready."}</p>
+        </div>
+      ) : (
+        <article className="game-quiz__card">
+          <header>
+            <span>Question {(questionIndex + 1) || 1}</span>
+            <strong>{question.point_value} pts</strong>
+          </header>
+          <h1>{question.prompt_text}</h1>
+          <div className="game-quiz__options">
+            {question.options.map((option, index) => (
+              <button
+                type="button"
+                key={`${option}-${index}`}
+                className={selectedAnswer === index ? "game-quiz__option game-quiz__option--selected" : "game-quiz__option"}
+                onClick={() => submitAnswer(index)}
+              >
+                <span>{String.fromCharCode(65 + index)}</span>
+                <strong>{option}</strong>
+                {selectedAnswer === index && <Check />}
+              </button>
+            ))}
+          </div>
+        </article>
+      )}
+    </main>
+  );
+}
+
+export default function QuizPage() {
+  return (
+    <Suspense fallback={<main className="game-quiz" />}>
+      <QuizContent />
+    </Suspense>
+  );
+}
