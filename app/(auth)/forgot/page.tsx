@@ -125,7 +125,15 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="auth-page">
-      <Link className="auth-page__brand" href="/" aria-label="Green Light Quiz home">
+      <Link
+        className="auth-page__brand"
+        href="/"
+        aria-label="Green Light Quiz home"
+        onClick={(event) => {
+          event.preventDefault();
+          window.location.assign("/");
+        }}
+      >
         <Image src="/greenlight.png" alt="" width={38} height={38} priority />
         <span>Green <b>Light Quiz</b></span>
       </Link>
@@ -231,7 +239,14 @@ export default function ForgotPasswordPage() {
         </>
       )}
 
-      <Link className="auth-page__back auth-page__back--link" href="/login">
+      <Link
+        className="auth-page__back auth-page__back--link"
+        href="/login"
+        onClick={(event) => {
+          event.preventDefault();
+          window.location.assign("/login");
+        }}
+      >
         <ArrowLeft size={16} /> Back to login
       </Link>
     </div>

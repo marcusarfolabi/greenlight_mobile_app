@@ -472,7 +472,15 @@ function SignupContent() {
 
   return (
     <div className="auth-page">
-      <Link className="auth-page__brand" href="/" aria-label="Green Light Quiz home">
+      <Link
+        className="auth-page__brand"
+        href="/"
+        aria-label="Green Light Quiz home"
+        onClick={(event) => {
+          event.preventDefault();
+          window.location.assign("/");
+        }}
+      >
         <Image src="/greenlight.png" alt="" width={38} height={38} priority />
         <span>Green <b>Light Quiz</b></span>
       </Link>
@@ -514,7 +522,16 @@ function SignupContent() {
             </button>
           </div>
           <p className="auth-page__switch">
-            Already have an account? <Link href="/login">Log in</Link>
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              onClick={(event) => {
+                event.preventDefault();
+                window.location.assign("/login");
+              }}
+            >
+              Log in
+            </Link>
           </p>
         </>
       )}

@@ -1378,10 +1378,14 @@ a:focus-visible {
   display: block;
   width: 100%;
   padding: 0.5rem 1rem;
+  border: 0;
   border-radius: 0.5rem;
+  background: transparent;
   color: color-mix(in srgb, var(--foreground) 80%, transparent);
   font-size: 0.875rem;
   font-weight: 700;
+  cursor: pointer;
+  text-align: left;
   transition:
     color 160ms ease,
     background-color 160ms ease;
@@ -1671,9 +1675,15 @@ a:focus-visible {
 }
 
 .mobile-drawer__link {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: color-mix(in srgb, var(--foreground) 80%, transparent);
   font-size: 1rem;
   font-weight: 700;
+  cursor: pointer;
+  text-align: left;
   transition: color 160ms ease;
 }
 

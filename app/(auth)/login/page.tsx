@@ -111,7 +111,15 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
-      <Link className="auth-page__brand" href="/" aria-label="Green Light Quiz home">
+      <Link
+        className="auth-page__brand"
+        href="/"
+        aria-label="Green Light Quiz home"
+        onClick={(event) => {
+          event.preventDefault();
+          window.location.assign("/");
+        }}
+      >
         <Image src="/greenlight.png" alt="" width={38} height={38} priority />
         <span>Green <b>Light Quiz</b></span>
       </Link>
@@ -161,7 +169,14 @@ export default function LoginPage() {
           </div>
         </label>
 
-        <Link className="auth-page__forgot" href="/forgot">
+        <Link
+          className="auth-page__forgot"
+          href="/forgot"
+          onClick={(event) => {
+            event.preventDefault();
+            window.location.assign("/forgot");
+          }}
+        >
           Forgot password?
         </Link>
 
@@ -204,7 +219,16 @@ export default function LoginPage() {
         />
 
       <p className="auth-page__switch">
-        New to Green Light Quiz? <Link href="/signup">Create an account</Link>
+        New to Green Light Quiz?{" "}
+        <Link
+          href="/signup"
+          onClick={(event) => {
+            event.preventDefault();
+            window.location.assign("/signup");
+          }}
+        >
+          Create an account
+        </Link>
       </p>
     </div>
   );

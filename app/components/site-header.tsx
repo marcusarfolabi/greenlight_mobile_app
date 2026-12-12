@@ -29,6 +29,12 @@ export function SiteHeader() {
     router.replace("/");
   };
 
+  const navigateTo = (href: string) => {
+    setOpenDropdown(null);
+    setIsOpen(false);
+    window.location.assign(href);
+  };
+
   return (
     <nav id="site-navigation" className="site-header" aria-label="Main navigation">
       <div className="site-header__inner">
@@ -84,15 +90,16 @@ export function SiteHeader() {
                         <DropdownMenu.Item
                           key={child.name}
                           asChild
-                          onSelect={() => setOpenDropdown(null)}
                         >
-                          <Link
-                            prefetch
-                            href={resolveMarketingHref(child.href)}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigateTo(resolveMarketingHref(child.href))
+                            }
                             className="desktop-nav__item"
                           >
                             {child.name}
-                          </Link>
+                          </button>
                         </DropdownMenu.Item>
                       ))}
                     </motion.div>
@@ -196,14 +203,16 @@ export function SiteHeader() {
                     </span>
                     <div className="mobile-drawer__links">
                       {group.children.map((child) => (
-                        <Link
+                        <button
                           key={child.name}
-                          href={resolveMarketingHref(child.href)}
-                          onClick={() => setIsOpen(false)}
+                          type="button"
+                          onClick={() =>
+                            navigateTo(resolveMarketingHref(child.href))
+                          }
                           className="mobile-drawer__link"
                         >
                           {child.name}
-                        </Link>
+                        </button>
                       ))}
                     </div>
                   </div>
