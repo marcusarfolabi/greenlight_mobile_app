@@ -12,7 +12,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     pathname === "/forgot" ||
     pathname.startsWith("/callback/") ||
     pathname === "/play" ||
-    pathname.startsWith("/play/");
+    pathname.startsWith("/play/") ||
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard");
 
   return (
     <>

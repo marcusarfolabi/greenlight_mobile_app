@@ -1,0 +1,110 @@
+import axios from "axios";
+
+export type ArenaSummary = {
+  id: string;
+  arena_name: string;
+  is_public: boolean;
+  access_code: number;
+  created_at: string;
+  updated_at: string;
+  ai_tokens_used: number;
+  total_questions: number;
+  total_players: number;
+  token_info?: {
+    completion_rate?: number;
+  };
+};
+
+export type ArenaDetail = ArenaSummary & {
+  questions?: Array<{
+    id: number;
+    prompt_text: string;
+    type: string;
+    point_value: number;
+  }>;
+};
+
+export type HostPlayer = {
+  id: number;
+  username: string;
+  arena_name?: string;
+  arena_id?: string;
+  score?: number;
+  status?: string;
+  attempt_date?: string;
+  completed_at?: string;
+  rank?: number;
+  total_players?: number;
+};
+
+const api = axios.create({
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1",
+  timeout: 15000,
+});
+
+api.interceptors.request.use((config) => {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = JSON.parse(localStorage.getItem("auth-storage") || "{}");
+      const accessToken = stored?.state?.accessToken;
+      if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+    } catch {
+      // Continue without authentication if the stored session is malformed.
+    }
+  }
+  return config;
+});
+
+export const hostApi = {
+  async listArenas(skip = 0, limit = 10) {
+    const { data } = await api.get<ArenaSummary[]>("/arenas", { params: { skip, limit } });
+    return data;
+  },
+  async getArena(arenaId: string) {
+    const { data } = await api.get<ArenaDetail>(`/arenas/${arenaId}`);
+    return data;
+  },
+  async deleteArena(arenaId: string) {
+    await api.delete(`/arenas/${arenaId}`);
+  },
+  async createArena(payload: { arena_name: string; is_public: boolean; questions: unknown[] }) {
+    const { data } = await api.post<ArenaDetail>("/arenas", payload);
+    return data;
+  },
+  async updateArena(arenaId: string, payload: Record<string, unknown>) {
+    const { data } = await api.put<ArenaDetail>(`/arenas/${arenaId}`, payload);
+    return data;
+  },
+  async listPlayers(offset = 0, limit = 100, search = "") {
+    const { data } = await api.get<HostPlayer[]>("/arenas/organization/players", {
+      params: { offset, limit, search: search || undefined },
+    });
+    return data;
+  },
+  async getProfile() {
+    const { data } = await api.get<Record<string, unknown>>("/users/me");
+    return data;
+  },
+  async updateProfile(payload: Record<string, unknown>) {
+    const { data } = await api.put<Record<string, unknown>>("/users/me", payload);
+    return data;
+  },
+  async getOrganizationSettings() {
+    const { data } = await api.get<Record<string, unknown>>("/organization/settings");
+    return data;
+  },
+  async updateOrganizationSettings(payload: Record<string, unknown>) {
+    const { data } = await api.put<Record<string, unknown>>("/organization/settings", payload);
+    return data;
+  },
+  async getWallet(offset = 0, limit = 10) {
+    const { data } = await api.get<Record<string, unknown>>("/organization/wallet", {
+      params: { offset, limit },
+    });
+    return data;
+  },
+  async getSubscriptionPlans() {
+    const { data } = await api.get<Record<string, unknown>[]>("subscription/plans");
+    return data;
+  },
+};
