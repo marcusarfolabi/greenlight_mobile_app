@@ -1172,9 +1172,13 @@ a:focus-visible {
   align-items: center;
   gap: 0.25rem;
   margin-left: auto;
-  color: var(--brand-leaf);
+  color: var(--muted-foreground);
   font-size: 0.68rem;
   font-weight: 900;
+}
+
+.home-hero__answer--correct .home-hero__answer-result {
+  color: var(--brand-leaf);
 }
 
 .home-hero__quiz-footer {

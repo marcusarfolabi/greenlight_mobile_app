@@ -18,6 +18,36 @@ import {
 } from "framer-motion";
 import { rootUrl } from "../lib/urls";
 
+const liveQuestions = [
+  {
+    round: 3,
+    category: "QUICK-FIRE TRIVIA",
+    question: "Which planet is known as the Red Planet?",
+    answers: ["Venus", "Mars", "Jupiter"],
+    percentages: [18, 64, 18],
+    correctIndex: 1,
+    answered: 2486,
+  },
+  {
+    round: 4,
+    category: "WORLD HISTORY",
+    question: "Which ancient civilization built Machu Picchu?",
+    answers: ["The Maya", "The Romans", "The Inca"],
+    percentages: [17, 12, 71],
+    correctIndex: 2,
+    answered: 3114,
+  },
+  {
+    round: 5,
+    category: "POP CULTURE",
+    question: "Who painted The Starry Night?",
+    answers: ["Vincent van Gogh", "Claude Monet", "Pablo Picasso"],
+    percentages: [82, 11, 7],
+    correctIndex: 0,
+    answered: 1898,
+  },
+];
+
 function AnimatedCounter({
   target,
   duration,
@@ -79,7 +109,19 @@ function AnimatedCountdown() {
 
 export function HomeHero() {
   const reduceMotion = useReducedMotion();
+  const [questionIndex, setQuestionIndex] = useState(0);
   const entrance = reduceMotion ? false : { opacity: 0, y: 22 };
+  const liveQuestion = liveQuestions[questionIndex];
+
+  useEffect(() => {
+    if (reduceMotion) return;
+
+    const intervalId = window.setInterval(() => {
+      setQuestionIndex((current) => (current + 1) % liveQuestions.length);
+    }, 5000);
+
+    return () => window.clearInterval(intervalId);
+  }, [reduceMotion]);
 
   return (
     <section id="live-arena" className="home-hero" aria-labelledby="home-title">
@@ -171,127 +213,85 @@ export function HomeHero() {
               </span>
               <span className="home-hero__round-count">
                 <AnimatedCounter
-                  target={3}
+                  key={`round-${questionIndex}`}
+                  target={liveQuestion.round}
                   duration={1.1}
                   delay={0.2}
                   padLength={2}
                 />
-                <span> / 10</span>
+                <span> / 20</span>
               </span>
             </div>
 
-            <div className="home-hero__question">
-              <span>QUICK-FIRE TRIVIA</span>
-              <h2>Which planet is known as the Red Planet?</h2>
-            </div>
+            <motion.div
+              key={`question-${questionIndex}`}
+              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28 }}
+            >
+              <div className="home-hero__question">
+                <span>{liveQuestion.category}</span>
+                <h2>{liveQuestion.question}</h2>
+              </div>
 
-            <div className="home-hero__answers">
-              <motion.div
-                className="home-hero__answer"
-                initial={reduceMotion ? false : { opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.35 }}
-              >
-                <span className="home-hero__answer-letter">A</span>
-                <span>Venus</span>
-              </motion.div>
-              <motion.div
-                className="home-hero__answer home-hero__answer--correct"
-                initial={reduceMotion ? false : { opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.5 }}
-              >
-                <span className="home-hero__answer-letter">B</span>
-                <span>Mars</span>
-                <span className="home-hero__answer-result">
-                  <Check size={14} strokeWidth={3} />
-                  <AnimatedCounter target={64} duration={1.3} delay={0.65} />%
-                </span>
-              </motion.div>
-              <motion.div
-                className="home-hero__answer"
-                initial={reduceMotion ? false : { opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.35, delay: reduceMotion ? 0 : 0.65 }}
-              >
-                <span className="home-hero__answer-letter">C</span>
-                <span>Jupiter</span>
-              </motion.div>
-            </div>
+              <div className="home-hero__answers">
+                {liveQuestion.answers.map((answer, answerIndex) => {
+                  const isCorrect = answerIndex === liveQuestion.correctIndex;
+                  const percentage = liveQuestion.percentages[answerIndex];
+
+                  return (
+                    <motion.div
+                      className={`home-hero__answer ${
+                        isCorrect ? "home-hero__answer--correct" : ""
+                      }`}
+                      key={answer}
+                      initial={reduceMotion ? false : { opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        duration: 0.35,
+                        delay: reduceMotion ? 0 : 0.35 + answerIndex * 0.15,
+                      }}
+                    >
+                      <span className="home-hero__answer-letter">
+                        {String.fromCharCode(65 + answerIndex)}
+                      </span>
+                      <span>{answer}</span>
+                      {isCorrect && (
+                        <span className="home-hero__answer-result">
+                          <Check size={14} strokeWidth={3} />
+                          <AnimatedCounter
+                            key={`percentage-${questionIndex}-${answerIndex}`}
+                            target={percentage}
+                            duration={1.1}
+                            delay={0.55 + answerIndex * 0.08}
+                          />
+                          %
+                        </span>
+                      )}
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </motion.div>
 
             <div className="home-hero__quiz-footer">
               <div className="home-hero__players">
                 <Users size={15} aria-hidden="true" />
                 <span>
-                  <AnimatedCounter target={2486} duration={2} delay={0.4} />{" "}
-                  playing
+                  <AnimatedCounter
+                    key={`players-${questionIndex}`}
+                    target={liveQuestion.answered}
+                    duration={1.6}
+                    delay={0.4}
+                  />{" "}
+                  answered
                 </span>
               </div>
               <div className="home-hero__timer">
                 <Clock3 size={15} aria-hidden="true" />
-                <AnimatedCountdown />
+                <AnimatedCountdown key={`timer-${questionIndex}`} />
               </div>
             </div>
-          </motion.div>
-
-          <motion.div
-            className="home-hero__float-card home-hero__float-card--score"
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.8, x: 16 }}
-            animate={
-              reduceMotion
-                ? { opacity: 1, scale: 1, x: 0, y: 0 }
-                : { opacity: 1, scale: 1, x: 0, y: [0, -7, 0] }
-            }
-            transition={
-              reduceMotion
-                ? { duration: 0.35 }
-                : {
-                    opacity: { duration: 0.35, delay: 0.35 },
-                    scale: { duration: 0.35, delay: 0.35 },
-                    y: {
-                      duration: 4.2,
-                      repeat: Infinity,
-                      ease: "easeInOut",
-                      delay: 0.35,
-                    },
-                  }
-            }
-          >
-            <span className="home-hero__float-icon home-hero__float-icon--trophy">
-              <Trophy size={18} aria-hidden="true" />
-            </span>
-            <span>
-              <strong>
-                +<AnimatedCounter target={240} duration={1.6} delay={0.3} /> XP
-              </strong>
-              <small>Great answer!</small>
-            </span>
-          </motion.div>
-
-          <motion.div
-            className="home-hero__float-card home-hero__float-card--players"
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.8, x: -16 }}
-            animate={
-              reduceMotion
-                ? { opacity: 1, scale: 1, x: 0, y: 0 }
-                : { opacity: 1, scale: 1, x: 0, y: [0, 7, 0] }
-            }
-            transition={
-              reduceMotion
-                ? { duration: 0.35 }
-                : {
-                    opacity: { duration: 0.35, delay: 0.5 },
-                    scale: { duration: 0.35, delay: 0.5 },
-                    y: {
-                      duration: 4.8,
-                      repeat: Infinity,
-                      ease: "easeInOut",
-                      delay: 0.5,
-                    },
-                  }
-            }
-          >
-             
           </motion.div>
         </div>
       </div>
