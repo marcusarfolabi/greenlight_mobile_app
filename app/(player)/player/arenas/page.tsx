@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Gamepad2, Trophy, Users } from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import { playerApi, type PlayerArena } from "@/app/lib/player-api";
+import { ArenaCard } from "@/app/components/common/ArenaCard";
+import { ArenaRail } from "@/app/components/common/ArenaRail";
 
 export default function PlayerArenasPage() {
   const [arenas, setArenas] = useState<PlayerArena[]>([]);
@@ -25,16 +27,21 @@ export default function PlayerArenasPage() {
       ) : arenas.length === 0 ? (
         <article className="player-empty"><Gamepad2 /><h2>No arenas available</h2><p>Enter a play code to join a live arena.</p><Link className="player-primary-button" href="/play">Join game</Link></article>
       ) : (
-        <div className="player-arena-grid">
+        <ArenaRail label="Arena registry">
           {arenas.map((arena) => (
-            <Link className="player-arena-card" href="/play" key={arena.id}>
-              <div className="player-arena-card__top"><span>{arena.is_public ? "Public" : "Private"}</span>{arena.access_code && <strong>#{arena.access_code}</strong>}</div>
-              <h2>{arena.arena_name}</h2>
-              <div className="player-arena-card__meta"><span><Trophy /> {arena.total_questions} questions</span><span><Users /> {arena.total_players} players</span></div>
-              <span className="player-card-link">Enter arena <ArrowRight /></span>
-            </Link>
+            <ArenaCard
+              key={arena.id}
+              id={arena.id}
+              name={arena.arena_name}
+              href="/play"
+              isPublic={arena.is_public}
+              accessCode={arena.access_code}
+              questionCount={arena.total_questions}
+              playerCount={arena.total_players}
+              variant="player"
+            />
           ))}
-        </div>
+        </ArenaRail>
       )}
     </main>
   );

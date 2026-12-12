@@ -90,7 +90,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <nav className="dashboard-nav" aria-label="Host dashboard">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            const active = pathname === item.href || (item.href !== "/host" && pathname.startsWith(item.href));
             return (
               <Link key={item.href} onClick={() => setMenuOpen(false)} className={`dashboard-nav__item group relative${active ? " dashboard-nav__item--active" : ""}`} href={item.href} aria-label={item.label}>
                 <Icon />

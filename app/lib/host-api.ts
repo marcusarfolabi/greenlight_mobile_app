@@ -19,8 +19,16 @@ export type ArenaDetail = ArenaSummary & {
   questions?: Array<{
     id: number;
     prompt_text: string;
+    time_limit_seconds: number;
     type: string;
     point_value: number;
+    options: string[];
+    correct_option_index: number | null;
+    correct_answers: number[];
+    correct_answer_string: string | null;
+    status?: string;
+    is_ai_generated?: boolean;
+    ai_tokens_cost?: number;
   }>;
 };
 
@@ -35,6 +43,29 @@ export type HostPlayer = {
   completed_at?: string;
   rank?: number;
   total_players?: number;
+};
+
+export type ArenaScoreboardEntry = {
+  player_id: number;
+  username: string | null;
+  total_score: number;
+  answers_correct: number;
+  answers_total: number;
+  accuracy_percentage: number;
+  rank: number | null;
+  last_answered_at?: string | null;
+};
+
+export type ArenaLobby = {
+  players: Array<{
+    id: number | null;
+    username: string | null;
+    avatar?: string | null;
+  }>;
+  total_players: number;
+  lobby_waiting_time: number;
+  arena_name?: string | null;
+  arena_access_code?: number | null;
 };
 
 const api = axios.create({
@@ -73,6 +104,37 @@ export const hostApi = {
   },
   async updateArena(arenaId: string, payload: Record<string, unknown>) {
     const { data } = await api.put<ArenaDetail>(`/arenas/${arenaId}`, payload);
+    return data;
+  },
+  async listArenaPlayers(arenaId: string, offset = 0, limit = 100, search = "") {
+    const { data } = await api.get<HostPlayer[]>(`/arenas/${arenaId}/players`, {
+      params: { offset, limit, search: search || undefined },
+    });
+    return data;
+  },
+  async getArenaScoreboard(arenaId: string) {
+    const { data } = await api.get<ArenaScoreboardEntry[]>(
+      `/arenas/${arenaId}/scoreboard`,
+    );
+    return data;
+  },
+  async getArenaLobby(accessCode: number) {
+    const { data } = await api.get<ArenaLobby>(
+      `/arenas/lobby/${encodeURIComponent(accessCode)}`,
+    );
+    return data;
+  },
+  async startArenaCountdown(arenaId: string, countdownSeconds = 30) {
+    const { data } = await api.post<{
+      message: string;
+      arena_id: string;
+      access_code: string;
+      countdown_seconds: number;
+      active_connections: number;
+      started: boolean;
+    }>(`/arenas/${arenaId}/start-countdown`, {
+      countdown_seconds: countdownSeconds,
+    });
     return data;
   },
   async listPlayers(offset = 0, limit = 100, search = "") {

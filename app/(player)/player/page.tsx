@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, Gamepad2, Trophy, Users } from "lucide-react";
+import { ArrowRight, Gamepad2 } from "lucide-react";
 import { playerApi, type PlayerArena } from "@/app/lib/player-api";
 import { useAuthStore } from "../../stores/use-auth-store";
+import { ArenaCard } from "@/app/components/common/ArenaCard";
+import { ArenaRail } from "@/app/components/common/ArenaRail";
 
 export default function PlayerPage() {
   const user = useAuthStore((state) => state.user);
@@ -42,22 +44,21 @@ export default function PlayerPage() {
             <Link className="player-primary-button" href="/play">Enter play code</Link>
           </article>
         ) : (
-          <div className="player-arena-grid">
+          <ArenaRail label="Available arenas">
             {arenas.map((arena) => (
-              <Link className="player-arena-card" href="/play" key={arena.id}>
-                <div className="player-arena-card__top">
-                  <span>{arena.is_public ? "Public" : "Private"}</span>
-                  {arena.access_code && <strong>#{arena.access_code}</strong>}
-                </div>
-                <h2>{arena.arena_name}</h2>
-                <div className="player-arena-card__meta">
-                  <span><Trophy /> {arena.total_questions} questions</span>
-                  <span><Users /> {arena.total_players} players</span>
-                </div>
-                <span className="player-card-link">Enter arena <ArrowRight /></span>
-              </Link>
+              <ArenaCard
+                key={arena.id}
+                id={arena.id}
+                name={arena.arena_name}
+                href="/play"
+                isPublic={arena.is_public}
+                accessCode={arena.access_code}
+                questionCount={arena.total_questions}
+                playerCount={arena.total_players}
+                variant="player"
+              />
             ))}
-          </div>
+          </ArenaRail>
         )}
       </section>
     </main>

@@ -33,7 +33,7 @@ export default function SetupArenaPage() {
           is_ai_generated: false,
         }],
       });
-      router.push(`/dashboard/arenas/${arena.id}`);
+      router.push(`/host/arenas/manage?arenaId=${encodeURIComponent(arena.id)}`);
     } catch {
       setError("The arena could not be created.");
     } finally {

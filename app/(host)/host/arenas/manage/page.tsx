@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Edit3, Play, Trash2, Trophy, Users } from "lucide-react";
+import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
+import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
+
+function ManageArenaContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const arenaId = searchParams.get("arenaId") || "";
+  const [arena, setArena] = useState<ArenaDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!arenaId) return;
+    hostApi.getArena(arenaId)
+      .then(setArena)
+      .catch(() => setError("Could not load this arena."))
+      .finally(() => setLoading(false));
+  }, [arenaId]);
+
+  if (!arenaId) return <main className="host-page"><article className="host-empty"><h2>Arena unavailable</h2><p>Arena ID is missing.</p></article></main>;
+  if (loading) return <main className="host-page"><div className="host-loading">Loading arena...</div></main>;
+  if (error || !arena) return <main className="host-page"><article className="host-empty"><h2>Arena unavailable</h2><p>{error || "This arena could not be found."}</p></article></main>;
+
+  const deleteArena = async () => {
+    if (!window.confirm(`Delete ${arena.arena_name}?`)) return;
+    setDeleting(true);
+    try {
+      await hostApi.deleteArena(arenaId);
+      router.replace("/host/arenas");
+    } catch {
+      setError("Could not delete this arena.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <main id={`arena-detail-${arenaId}`} className="host-page">
+      <header id="arena-detail-header" className="host-page__header">
+        <div><h1>{arena.arena_name}</h1><p>{arena.is_public ? "Public" : "Private"} live quiz session · #{arena.access_code}</p></div>
+        <Link className="host-primary-button" href={`/host/arenas/manage/start?arenaId=${encodeURIComponent(arenaId)}`}><Play /> Start</Link>
+        <button className="host-danger-button" type="button" onClick={deleteArena} disabled={deleting}><Trash2 /> {deleting ? "Deleting..." : "Delete"}</button>
+      </header>
+      <section id="arena-detail-actions" className="host-action-grid">
+        <Link id="arena-detail-control" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /><span><strong>Control room</strong><small>Manage live rounds</small></span></Link>
+        <Link id="arena-detail-edit" href={`/host/arenas/manage/edit?arenaId=${encodeURIComponent(arenaId)}`}><Edit3 /><span><strong>Edit arena</strong><small>Update questions</small></span></Link>
+        <Link id="arena-detail-players" href={`/host/arenas/manage/players?arenaId=${encodeURIComponent(arenaId)}`}><Users /><span><strong>Participants</strong><small>View joined players</small></span></Link>
+        <Link id="arena-detail-leaderboard" href={`/host/arenas/manage/leaderboard?arenaId=${encodeURIComponent(arenaId)}`}><Trophy /><span><strong>Leaderboard</strong><small>View rankings</small></span></Link>
+      </section>
+      <section id="arena-detail-questions" className="host-section">
+        <div className="arena-question-section__heading">
+          <div>
+            <span>Question set</span>
+            <h2>{arena.questions?.length || 0} questions</h2>
+          </div>
+          <div className="arena-question-summary">
+            <span><strong>{arena.questions?.filter((question) => question.is_ai_generated).length || 0}</strong> AI</span>
+            <span><strong>{arena.token_info?.completion_rate?.toFixed(0) || 0}%</strong> Complete</span>
+          </div>
+        </div>
+        {arena.questions?.length ? (
+          <ArenaQuestionTable questions={arena.questions} />
+        ) : (
+          <article className="host-empty host-empty--compact"><p>No questions are currently in this arena.</p></article>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default function ManageArenaPage() {
+  return <Suspense fallback={<main className="host-page"><div className="host-loading">Loading arena...</div></main>}><ManageArenaContent /></Suspense>;
+}
