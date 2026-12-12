@@ -34,14 +34,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() =>
-    typeof window !== "undefined"
-      ? localStorage.getItem("dashboard-sidebar-collapsed") === "true"
-      : false,
-  );
+  const [collapsed, setCollapsed] = useState(false);
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
   const hydrated = useAuthStore((state) => state.hasHydrated);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      setCollapsed(
+        localStorage.getItem("dashboard-sidebar-collapsed") === "true",
+      );
+    });
+  }, []);
 
   const toggleCollapsed = () => {
     setCollapsed((current) => {
