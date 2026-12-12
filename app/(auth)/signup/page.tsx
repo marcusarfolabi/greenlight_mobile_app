@@ -381,18 +381,7 @@ function SignupContent() {
     document.head.appendChild(script);
   }, []);
 
-  const formattedPhone = () => {
-    const cleanPhone = phoneNumber.replace(/\D/g, "").replace(/^0+/, "");
-    return `+${COUNTRY_DIAL_CODES[countryCode].dialCode}${cleanPhone}`;
-  };
-
   const startGoogle = () => {
-    const cleanPhone = phoneNumber.replace(/\D/g, "").replace(/^0+/, "");
-    if (cleanPhone.length < 7 || cleanPhone.length > 14) {
-      setError("Enter your phone number before continuing.");
-      return;
-    }
-
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     const googleIdentity = (
       window as typeof window & {
@@ -423,8 +412,6 @@ function SignupContent() {
         googleLogin(
           response.credential,
           role,
-          formattedPhone(),
-          countryCode,
         )
           .then((result) => {
             setAuth(result.user, result.access_token, result.refresh_token);
@@ -438,12 +425,6 @@ function SignupContent() {
   };
 
   const startLinkedIn = () => {
-    const cleanPhone = phoneNumber.replace(/\D/g, "").replace(/^0+/, "");
-    if (cleanPhone.length < 7 || cleanPhone.length > 14) {
-      setError("Enter your phone number before continuing.");
-      return;
-    }
-
     const clientId = process.env.NEXT_PUBLIC_LINKEDIN_CLIENT_ID;
     const state =
       typeof crypto !== "undefined"
@@ -455,8 +436,6 @@ function SignupContent() {
 
     localStorage.setItem("oauth_state", state);
     localStorage.setItem("oauth_role", role);
-    localStorage.setItem("oauth_phone", formattedPhone());
-    localStorage.setItem("oauth_country", countryCode);
 
     if (clientId) {
       window.location.href =
@@ -549,6 +528,14 @@ function SignupContent() {
             <p>{role === "host" ? "Host account" : "Player account"}</p>
             <h1>{role === "host" ? "Ignite your crowd" : "Join the arena"}</h1>
           </header>
+          <SocialAuthButtons
+            label="Create account with"
+            disabled={isSubmitting}
+            onGoogle={startGoogle}
+            onLinkedIn={startLinkedIn}
+          />
+          {error && <p className="auth-page__error" role="alert">{error}</p>}
+          <div className="auth-page__divider"><span>or use email</span></div>
           <form className="auth-page__form" onSubmit={submitDetails}>
             <label>
               <span>Username</span>
@@ -663,13 +650,6 @@ function SignupContent() {
               <span>{isSubmitting ? "Creating account..." : "Create account"}</span>
               <ArrowRight size={18} />
             </button>
-
-            <SocialAuthButtons
-              label="Or sign up with"
-              disabled={isSubmitting}
-              onGoogle={startGoogle}
-              onLinkedIn={startLinkedIn}
-            />
           </form>
         </>
       )}

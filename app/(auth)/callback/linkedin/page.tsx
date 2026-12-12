@@ -21,8 +21,6 @@ function LinkedInCallbackContent() {
     const savedState = localStorage.getItem("oauth_state");
     const role =
       localStorage.getItem("oauth_role") === "host" ? "host" : "user";
-    const phoneNumber = localStorage.getItem("oauth_phone") || undefined;
-    const countryIso = localStorage.getItem("oauth_country") || undefined;
 
     if (!code) {
       queueMicrotask(() => setError("LinkedIn sign-in was cancelled."));
@@ -35,13 +33,11 @@ function LinkedInCallbackContent() {
       return;
     }
 
-    void linkedInLogin(code, role, phoneNumber, countryIso)
+    void linkedInLogin(code, role)
       .then((result) => {
         setAuth(result.user, result.access_token, result.refresh_token);
         localStorage.removeItem("oauth_state");
         localStorage.removeItem("oauth_role");
-        localStorage.removeItem("oauth_phone");
-        localStorage.removeItem("oauth_country");
         router.replace("/");
       })
       .catch(() => {
