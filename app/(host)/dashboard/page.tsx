@@ -32,7 +32,7 @@ export default function HostDashboardPage() {
   return (
     <main id="host-dashboard-overview" className="host-page">
       <header id="host-dashboard-header" className="host-page__header">
-        <div><span className="host-eyebrow">Host workspace</span><h1>Welcome back, {user?.username?.split(" ")[0] || "Host"}</h1><p>Run arenas and follow your audience in one place.</p></div>
+        <div><h1>Welcome back, {user?.username?.split(" ")[0] || "Host"}</h1><p>Run arenas and follow your audience in one place.</p></div>
         <Link className="host-primary-button" href="/dashboard/arenas/setup"><Plus /> New arena</Link>
       </header>
 

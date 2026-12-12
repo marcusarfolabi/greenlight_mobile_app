@@ -6,10 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BarChart3,
-  ChevronLeft,
   CreditCard,
   Gamepad2,
   Menu,
+  PanelLeftOpen,
+  PanelRightOpen,
   Settings,
   Trophy,
   UserRound,
@@ -33,10 +34,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() =>
+    typeof window !== "undefined"
+      ? localStorage.getItem("dashboard-sidebar-collapsed") === "true"
+      : false,
+  );
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
   const hydrated = useAuthStore((state) => state.hasHydrated);
+
+  const toggleCollapsed = () => {
+    setCollapsed((current) => {
+      const next = !current;
+      localStorage.setItem("dashboard-sidebar-collapsed", String(next));
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (hydrated && !user) router.replace("/login");
@@ -47,7 +60,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const logout = async () => {
     await clearAuth();
-    window.location.assign("/login");
+    router.replace("/login");
   };
 
   return (
@@ -55,10 +68,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {menuOpen && <button className="dashboard-backdrop" type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
       <aside className={`dashboard-sidebar ${menuOpen ? "dashboard-sidebar--open" : ""}`}>
         <div className="dashboard-sidebar__top">
-          <Link className="dashboard-brand" href="/">
+          <Link className="dashboard-brand" href="/" title="Green Light Quiz">
             <Image src="/greenlight.png" alt="" width={30} height={30} priority />
-            <span>Green <b>Light Quiz</b></span>
+            <span className="dashboard-brand__label">Green <b>Light Quiz</b></span>
           </Link>
+          <button
+            className="dashboard-sidebar__collapse group relative"
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelRightOpen />}
+            <span className="dashboard-nav__tooltip">
+              {collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            </span>
+          </button>
           <button className="dashboard-sidebar__close" type="button" onClick={() => setMenuOpen(false)} aria-label="Close navigation"><X /></button>
         </div>
 
@@ -67,25 +92,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             const Icon = item.icon;
             const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
             return (
-              <Link key={item.href} onClick={() => setMenuOpen(false)} className={active ? "dashboard-nav__item dashboard-nav__item--active" : "dashboard-nav__item"} href={item.href}>
-                <Icon /><span>{item.label}</span>
+              <Link key={item.href} onClick={() => setMenuOpen(false)} className={`dashboard-nav__item group relative${active ? " dashboard-nav__item--active" : ""}`} href={item.href} aria-label={item.label}>
+                <Icon />
+                <span className="dashboard-nav__label">{item.label}</span>
+                <span className="dashboard-nav__tooltip">{item.label}</span>
               </Link>
             );
           })}
         </nav>
 
         <div className="dashboard-settings">
-          <span>Settings</span>
-          <Link onClick={() => setMenuOpen(false)} href="/dashboard/settings/branding"><Settings /><span>Branding</span></Link>
-          <Link onClick={() => setMenuOpen(false)} href="/dashboard/settings/visibility"><Trophy /><span>Visibility</span></Link>
-          <Link onClick={() => setMenuOpen(false)} href="/dashboard/settings/wallet"><Wallet /><span>Wallet</span></Link>
-          <Link onClick={() => setMenuOpen(false)} href="/dashboard/settings/payouts"><CreditCard /><span>Payouts</span></Link>
-          <Link onClick={() => setMenuOpen(false)} href="/dashboard/settings/ai-usage"><BarChart3 /><span>AI usage</span></Link>
+          <span className="dashboard-settings__heading">Settings</span>
+          {[
+            { href: "/dashboard/settings/branding", label: "Branding", icon: Settings },
+            { href: "/dashboard/settings/visibility", label: "Visibility", icon: Trophy },
+            { href: "/dashboard/settings/wallet", label: "Wallet", icon: Wallet },
+            { href: "/dashboard/settings/payouts", label: "Payouts", icon: CreditCard },
+            { href: "/dashboard/settings/ai-usage", label: "AI usage", icon: BarChart3 },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link key={item.href} onClick={() => setMenuOpen(false)} className="group relative" href={item.href} aria-label={item.label}>
+                <Icon />
+                <span className="dashboard-settings__label">{item.label}</span>
+                <span className="dashboard-nav__tooltip">{item.label}</span>
+              </Link>
+            );
+          })}
         </div>
 
-        <button className="dashboard-sidebar__collapse" type="button" onClick={() => setCollapsed((value) => !value)}>
-          <ChevronLeft /><span>{collapsed ? "Expand" : "Collapse"}</span>
-        </button>
       </aside>
 
       <div className="dashboard-main">
