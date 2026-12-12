@@ -4693,24 +4693,6 @@ a:focus-visible {
   text-align: center;
 }
 
-.auth-page__divider {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin: 0.15rem 0;
-  color: #94a3b8;
-  font-size: 0.62rem;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.auth-page__divider::before,
-.auth-page__divider::after {
-  content: "";
-  height: 1px;
-  flex: 1;
-  background: rgb(255 255 255 / 10%);
-}
 
 .auth-page__social > div {
   display: grid;

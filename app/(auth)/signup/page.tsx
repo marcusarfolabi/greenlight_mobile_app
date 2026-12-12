@@ -16,16 +16,12 @@ import {
   UserRound,
 } from "lucide-react";
 import {
-  googleLogin,
   register,
   resendOtp,
   verifyOtp,
 } from "../../lib/auth-api";
-import { useAuthStore } from "../../stores/use-auth-store";
 import { resolveMarketingHref } from "../../lib/urls";
 import { PhoneCountrySelect } from "../../components/common/PhoneCountrySelect";
-import { SocialAuthButtons } from "../../components/auth/social-auth-buttons";
-import { getRoleHome } from "../../lib/auth-routing";
 
 type Step = "role" | "details" | "verify";
 
@@ -244,7 +240,6 @@ function getErrorMessage(error: unknown) {
 
 function SignupContent() {
   const router = useRouter();
-  const setAuth = useAuthStore((state) => state.setAuth);
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
   const hasRole = roleParam === "host" || roleParam === "user";
@@ -371,85 +366,6 @@ function SignupContent() {
     }
   };
 
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) return;
-    if (document.querySelector('script[data-google-identity="true"]')) return;
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    script.dataset.googleIdentity = "true";
-    document.head.appendChild(script);
-  }, []);
-
-  const startGoogle = () => {
-    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    const googleIdentity = (
-      window as typeof window & {
-        google?: {
-          accounts?: {
-            id?: {
-              initialize: (config: {
-                client_id: string;
-                callback: (response: { credential: string }) => void;
-              }) => void;
-              prompt: () => void;
-            };
-          };
-        };
-      }
-    ).google;
-
-    if (!clientId || !googleIdentity?.accounts?.id) {
-      setError("Google sign-up is not available in this browser.");
-      return;
-    }
-
-    googleIdentity.accounts.id.initialize({
-      client_id: clientId,
-      callback: (response) => {
-        setIsSubmitting(true);
-        setError("");
-        googleLogin(
-          response.credential,
-          role,
-        )
-          .then((result) => {
-            setAuth(result.user, result.access_token, result.refresh_token);
-            router.replace(getRoleHome(result.user.role));
-          })
-          .catch((caught) => setError(getErrorMessage(caught)))
-          .finally(() => setIsSubmitting(false));
-      },
-    });
-    googleIdentity.accounts.id.prompt();
-  };
-
-  const startLinkedIn = () => {
-    const clientId = process.env.NEXT_PUBLIC_LINKEDIN_CLIENT_ID;
-    const state =
-      typeof crypto !== "undefined"
-        ? crypto.randomUUID()
-        : Math.random().toString(36).slice(2);
-    const redirectUri =
-      process.env.NEXT_PUBLIC_LINKEDIN_REDIRECT_URI ||
-      `${window.location.origin}/callback/linkedin`;
-
-    localStorage.setItem("oauth_state", state);
-    localStorage.setItem("oauth_role", role);
-
-    if (clientId) {
-      window.location.href =
-        `https://www.linkedin.com/oauth/v2/authorization?response_type=code` +
-        `&client_id=${encodeURIComponent(clientId)}` +
-        `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-        `&state=${encodeURIComponent(state)}` +
-        `&scope=openid%20profile%20email`;
-    } else {
-      setError("LinkedIn sign-up is not configured.");
-    }
-  };
-
   return (
     <div className="auth-page">
       <Link
@@ -529,14 +445,6 @@ function SignupContent() {
             <p>{role === "host" ? "Host account" : "Player account"}</p>
             <h1>{role === "host" ? "Ignite your crowd" : "Join the arena"}</h1>
           </header>
-          <SocialAuthButtons
-            label="Create account with"
-            disabled={isSubmitting}
-            onGoogle={startGoogle}
-            onLinkedIn={startLinkedIn}
-          />
-          {error && <p className="auth-page__error" role="alert">{error}</p>}
-          <div className="auth-page__divider"><span>or use email</span></div>
           <form className="auth-page__form" onSubmit={submitDetails}>
             <label>
               <span>Username</span>
