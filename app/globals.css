@@ -2469,6 +2469,26 @@ a:focus-visible {
   color: var(--brand-primary);
 }
 
+.header-actions__role {
+  min-height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.5rem;
+  color: var(--foreground);
+  font-size: 0.62rem;
+  font-weight: 900;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.header-actions__role:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+
 .header-actions__logout {
   display: inline-grid;
   width: 1.75rem;
@@ -2747,7 +2767,10 @@ a:focus-visible {
 }
 
 .mobile-drawer__auth a {
+  display: inline-flex;
   width: fit-content;
+  align-items: center;
+  gap: 0.45rem;
   color: var(--foreground);
   font-size: 0.875rem;
   font-weight: 900;

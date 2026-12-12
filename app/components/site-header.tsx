@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { ChevronDown, LayoutDashboard, Menu, UserRound, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { NAV_LINKS } from "../lib/navigation";
@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useAuthStore } from "../stores/use-auth-store";
 import { clearArenaSessionStorage } from "../lib/play";
 import { LogOut } from "lucide-react";
+import { getRoleHome } from "../lib/auth-routing";
 
 export function SiteHeader() {
   const [isOpen, setIsOpen] = React.useState(false);
@@ -21,6 +22,15 @@ export function SiteHeader() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const roleHome = getRoleHome(user?.role);
+  const roleLabel =
+    user?.role === "host"
+      ? "Dashboard"
+      : user?.role === "superadmin"
+        ? "Admin"
+        : "Player";
+  const RoleIcon =
+    user?.role === "user" ? UserRound : LayoutDashboard;
 
   const handleLogout = async () => {
     clearArenaSessionStorage();
@@ -114,15 +124,25 @@ export function SiteHeader() {
 
         <div className="header-actions">
           {user ? (
-            <button
-              className="header-actions__logout"
-              type="button"
-              onClick={handleLogout}
-              aria-label="Log out"
-              title="Log out"
-            >
-              <LogOut size={16} aria-hidden="true" />
-            </button>
+            <>
+              <Link
+                className="header-actions__role"
+                href={roleHome}
+                aria-label={`Go to ${roleLabel}`}
+              >
+                <RoleIcon size={15} aria-hidden="true" />
+                <span>{roleLabel}</span>
+              </Link>
+              <button
+                className="header-actions__logout"
+                type="button"
+                onClick={handleLogout}
+                aria-label="Log out"
+                title="Log out"
+              >
+                <LogOut size={16} aria-hidden="true" />
+              </button>
+            </>
           ) : (
             <>
               <Link
@@ -221,10 +241,19 @@ export function SiteHeader() {
 
               <div className="mobile-drawer__auth">
                 {user ? (
-                  <button type="button" onClick={handleLogout}>
-                    <LogOut size={16} aria-hidden="true" />
-                    Log out
-                  </button>
+                  <>
+                    <Link
+                      href={roleHome}
+                      onClick={() => setIsOpen(false)}
+                    >
+                      <RoleIcon size={16} aria-hidden="true" />
+                      {roleLabel}
+                    </Link>
+                    <button type="button" onClick={handleLogout}>
+                      <LogOut size={16} aria-hidden="true" />
+                      Log out
+                    </button>
+                  </>
                 ) : (
                   <>
                     <Link
