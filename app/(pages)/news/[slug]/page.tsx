@@ -27,16 +27,25 @@ export async function generateStaticParams() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
   try {
     const response = await fetch(`${apiUrl}/news`, { next: { revalidate: 900 } });
-    if (!response.ok) return [];
+    if (!response.ok) return [{ slug: "__none" }];
     const data = await response.json();
-    return Array.isArray(data) ? data.map((item: NewsItem) => ({ slug: item.slug })) : [];
+    const params = Array.isArray(data)
+      ? data.map((item: NewsItem) => ({ slug: item.slug }))
+      : [];
+    return params.length > 0 ? params : [{ slug: "__none" }];
   } catch {
-    return [];
+    return [{ slug: "__none" }];
   }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  if (slug === "__none") {
+    return {
+      title: "No Articles Published",
+      robots: { index: false, follow: false },
+    };
+  }
   const item = await getNewsItem(slug);
   if (!item) return { title: "Article Not Found", robots: { index: false, follow: false } };
   return {
@@ -49,6 +58,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function NewsDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (slug === "__none") {
+    return (
+      <main id="news-empty" className="marketing-page marketing-page--narrow">
+        <header id="news-empty-header" className="marketing-hero">
+          <span className="marketing-eyebrow">Greenlight News</span>
+          <h1>No articles published</h1>
+          <p>Check back soon for the latest platform updates.</p>
+        </header>
+      </main>
+    );
+  }
   const item = await getNewsItem(slug);
   if (!item) notFound();
 
@@ -62,10 +82,10 @@ export default async function NewsDetail({ params }: { params: Promise<{ slug: s
   };
 
   return (
-    <main className="marketing-page marketing-page--article">
+    <main id={`news-${item.slug}`} className="marketing-page marketing-page--article">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
-      <header className="marketing-hero"><span className="marketing-eyebrow">Greenlight News</span><h1>{item.title}</h1>{item.summary && <p>{item.summary}</p>}</header>
-      {item.content && <article className="news-article" dangerouslySetInnerHTML={{ __html: item.content }} />}
+      <header id={`news-${item.slug}-header`} className="marketing-hero"><span className="marketing-eyebrow">Greenlight News</span><h1>{item.title}</h1>{item.summary && <p>{item.summary}</p>}</header>
+      {item.content && <article id={`news-${item.slug}-content`} className="news-article" dangerouslySetInnerHTML={{ __html: item.content }} />}
     </main>
   );
 }

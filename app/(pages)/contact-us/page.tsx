@@ -13,15 +13,15 @@ export default function ContactUsPage() {
   }
 
   return (
-    <main className="marketing-page">
-      <header className="marketing-hero">
+    <main id="contact-us" className="marketing-page">
+      <header id="contact-us-header" className="marketing-hero">
         <span className="marketing-eyebrow">Communication desk</span>
         <h1>Contact our <em>operations desk</em></h1>
         <p>Questions about classroom licenses, enterprise rooms, or platform scale? We can help.</p>
       </header>
 
-      <div className="contact-layout">
-        <section className="contact-channels" aria-label="Contact channels">
+      <div id="contact-us-layout" className="contact-layout">
+        <section id="contact-us-channels" className="contact-channels" aria-label="Contact channels">
           <h2>Direct channels</h2>
           <a className="contact-channel" href="mailto:support@greenlightquiz.com">
             <Mail /><span><small>General support</small><strong>support@greenlightquiz.com</strong></span>
@@ -35,7 +35,7 @@ export default function ContactUsPage() {
           <article className="marketing-card"><ShieldCheck /><h3>Secure inquiry</h3><p>We use an anti-spam review process and never publish submitted contact details.</p></article>
         </section>
 
-        <form className="contact-form" onSubmit={handleSubmit}>
+        <form id="contact-us-form" className="contact-form" onSubmit={handleSubmit}>
           {submitted && <p className="contact-success" role="status">Your inquiry is ready for our operations team.</p>}
           <label>Full name<input name="fullName" required minLength={2} placeholder="Your name" /></label>
           <label>Email address<input name="email" required type="email" placeholder="you@example.com" /></label>

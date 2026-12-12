@@ -17,16 +17,6 @@ const marketingRoutes = [
   ["study", "groups"],
   ["study", "practice"],
   ["study", "prep"],
-  ["contact-us"],
-  ["about-us"],
-  ["news"],
-  ["businesses"],
-  ["schools"],
-  ["help-center"],
-  ["webinars"],
-  ["terms-and-conditions"],
-  ["privacy-policy"],
-  ["cookie-policy"],
 ] as const;
 
 export function generateStaticParams() {

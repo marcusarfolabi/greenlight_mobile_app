@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChevronDown, CreditCard, HelpCircle, Laptop, Search, ShieldAlert } from "lucide-react";
 
 const categories = [
@@ -37,8 +38,8 @@ export default function HelpCenterPage() {
   })).filter((category) => category.items.length);
 
   return (
-    <main className="marketing-page marketing-page--narrow">
-      <header className="marketing-hero">
+    <main id="help-center" className="marketing-page marketing-page--narrow">
+      <header id="help-center-header" className="marketing-hero">
         <span className="marketing-eyebrow">Self-service support</span>
         <h1>Help <em>Center</em></h1>
         <p>Find answers about hosting, billing, and troubleshooting.</p>
@@ -48,13 +49,13 @@ export default function HelpCenterPage() {
         </label>
       </header>
 
-      <div className="help-layout">
-        <nav className="help-nav" aria-label="Help categories">
+      <div id="help-center-layout" className="help-layout">
+        <nav id="help-center-categories" className="help-nav" aria-label="Help categories">
           {categories.map((category) => (
             <a href={`#${category.id}`} key={category.id}>{category.icon}<span>{category.title}</span></a>
           ))}
         </nav>
-        <section className="help-results">
+        <section id="help-center-results" className="help-results">
           {filtered.length === 0 ? (
             <article className="marketing-card"><h2>No matching articles</h2><p>Try a different keyword or contact support.</p></article>
           ) : filtered.map((category) => (
@@ -68,10 +69,10 @@ export default function HelpCenterPage() {
               ))}
             </section>
           ))}
-          <article className="marketing-cta marketing-cta--compact">
+          <article id="help-center-support" className="marketing-cta marketing-cta--compact">
             <h2>Still need assistance?</h2>
             <p>Submit a direct support ticket to our technical team.</p>
-            <a className="marketing-button" href="/contact-us">Submit support ticket</a>
+            <Link className="marketing-button" href="/contact-us">Submit support ticket</Link>
           </article>
         </section>
       </div>

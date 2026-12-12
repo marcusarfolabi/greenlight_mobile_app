@@ -19,11 +19,11 @@ const sections = [
 
 export default function TermsPage() {
   return (
-    <main className="marketing-page marketing-page--narrow">
-      <header className="marketing-hero"><span className="marketing-eyebrow">Agreement</span><h1>Terms & <em>Conditions</em></h1><p>Last updated: June 26, 2026</p></header>
-      <div className="policy-layout">
-        <nav className="policy-nav" aria-label="Terms sections">{sections.map(([id, title]) => <a href={`#${id}`} key={id}>{title}</a>)}</nav>
-        <article className="policy-content">
+    <main id="terms-and-conditions" className="marketing-page marketing-page--narrow">
+      <header id="terms-header" className="marketing-hero"><span className="marketing-eyebrow">Agreement</span><h1>Terms & <em>Conditions</em></h1><p>Last updated: June 26, 2026</p></header>
+      <div id="terms-layout" className="policy-layout">
+        <nav id="terms-navigation" className="policy-nav" aria-label="Terms sections">{sections.map(([id, title]) => <a href={`#${id}`} key={id}>{title}</a>)}</nav>
+        <article id="terms-content" className="policy-content">
           {sections.map(([id, title, text], index) => <section id={id} key={id}><span>{String(index + 1).padStart(2, "0")}</span><h2>{title}</h2><p>{text}</p></section>)}
           <div className="marketing-cta"><h2>Need clarification?</h2><p>Educational boards and enterprise teams can request custom usage terms.</p><Link className="marketing-button" href="/contact-us">Open legal inquiry</Link></div>
         </article>

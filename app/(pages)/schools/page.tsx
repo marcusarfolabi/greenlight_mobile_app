@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 
 export default function SchoolsSolutionsPage() {
   return (
-    <main className="marketing-page">
-      <header className="marketing-hero">
+    <main id="schools" className="marketing-page">
+      <header id="schools-header" className="marketing-hero">
         <span className="marketing-eyebrow">GreenLight for Education</span>
         <h1>Supercharge classroom engagement and <em>formative assessment</em></h1>
         <p>Build interactive gamified quizzes that remove test anxiety and reveal comprehension gaps.</p>
@@ -22,7 +22,7 @@ export default function SchoolsSolutionsPage() {
         </div>
       </header>
 
-      <section className="marketing-section">
+      <section id="school-use-cases" className="marketing-section">
         <span className="marketing-eyebrow">Ecosystem frameworks</span>
         <h2>Built for every academic tier</h2>
         <div className="marketing-grid marketing-grid--two">
@@ -38,7 +38,7 @@ export default function SchoolsSolutionsPage() {
         </div>
       </section>
 
-      <section className="marketing-section">
+      <section id="school-features" className="marketing-section">
         <span className="marketing-eyebrow">Pedagogical features</span>
         <h2>Actionable diagnostics for lesson planning</h2>
         <div className="marketing-feature-list">
@@ -58,13 +58,13 @@ export default function SchoolsSolutionsPage() {
         </div>
       </section>
 
-      <section className="marketing-stats">
+      <section id="school-metrics" className="marketing-stats">
         <div><strong>Free</strong><span>Standard classes</span></div>
         <div><strong>FERPA / COPPA</strong><span>Privacy alignment</span></div>
         <div><strong>Zero-install</strong><span>Browser-based lobbies</span></div>
       </section>
 
-      <div className="marketing-cta">
+      <div id="schools-cta" className="marketing-cta">
         <h2>Give every learner an active role</h2>
         <p>Start a free classroom workspace in minutes.</p>
         <Link className="marketing-button" href="/signup">Create a school workspace <ArrowRight /></Link>

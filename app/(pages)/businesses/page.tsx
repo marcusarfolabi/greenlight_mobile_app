@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function BusinessSolutionsPage() {
   return (
-    <main className="marketing-page">
-      <header className="marketing-hero">
+    <main id="businesses" className="marketing-page">
+      <header id="businesses-header" className="marketing-hero">
         <span className="marketing-eyebrow">GreenLight for Enterprise</span>
         <h1>Drive workplace engagement through <em>gamified interaction</em></h1>
         <p>Transform static presentations, training modules, and company events into real-time multiplayer arenas.</p>
@@ -21,7 +21,7 @@ export default function BusinessSolutionsPage() {
         </div>
       </header>
 
-      <section className="marketing-section">
+      <section id="business-use-cases" className="marketing-section">
         <span className="marketing-eyebrow">Tailored applications</span>
         <h2>How businesses win with GreenLight</h2>
         <div className="marketing-grid marketing-grid--two">
@@ -37,7 +37,7 @@ export default function BusinessSolutionsPage() {
         </div>
       </section>
 
-      <section className="marketing-section">
+      <section id="business-enterprise-controls" className="marketing-section">
         <span className="marketing-eyebrow">Enterprise controls</span>
         <h2>Powerful management for modern workspaces</h2>
         <div className="marketing-feature-list">
@@ -57,13 +57,13 @@ export default function BusinessSolutionsPage() {
         </div>
       </section>
 
-      <section className="marketing-stats">
+      <section id="business-metrics" className="marketing-stats">
         <div><strong>98%</strong><span>Engagement yield</span></div>
         <div><strong>Stripe</strong><span>Centralized billing</span></div>
         <div><strong>TLS 1.3</strong><span>Data protection</span></div>
       </section>
 
-      <div className="marketing-cta">
+      <div id="businesses-cta" className="marketing-cta">
         <h2>Scale engagement across your organization</h2>
         <p>Unlock shared libraries, advanced permissions, and high-capacity lobbies.</p>
         <Link className="marketing-button" href="/contact-us">Connect with the business desk <ArrowRight /></Link>

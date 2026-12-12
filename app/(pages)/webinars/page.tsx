@@ -17,14 +17,14 @@ export default function WebinarsPage() {
   const tabs = [["all", "All"], ["work", "Work"], ["school", "School"], ["home", "Home"], ["study", "Study"]];
 
   return (
-    <main className="marketing-page">
-      <header className="marketing-hero">
+    <main id="webinars" className="marketing-page">
+      <header id="webinars-header" className="marketing-hero">
         <span className="marketing-eyebrow">Masterclasses</span>
         <h1>Webinars & <em>masterclasses</em></h1>
         <p>Learn how to build engagement workflows that keep audiences active from lobby to podium.</p>
       </header>
 
-      <article className="webinar-feature">
+      <article id="featured-masterclass" className="webinar-feature">
         <div className="webinar-feature__visual"><PlayCircle /><span>Featured session</span></div>
         <div>
           <span className="marketing-eyebrow"><Star /> Global masterclass</span>
@@ -35,13 +35,13 @@ export default function WebinarsPage() {
         </div>
       </article>
 
-      <div className="webinar-tabs" aria-label="Filter events">
+      <div id="webinar-tabs" className="webinar-tabs" aria-label="Filter events">
         {tabs.map(([id, label]) => (
           <button className={activeTab === id ? "is-active" : ""} onClick={() => setActiveTab(id)} key={id}>{label}</button>
         ))}
       </div>
 
-      <section className="webinar-grid" aria-label="Events">
+      <section id="webinar-events" className="webinar-grid" aria-label="Events">
         {filtered.map((event) => (
           <article className="webinar-card" key={event.id}>
             <div className="webinar-card__top"><span>{event.badge}</span>{event.status === "live" && <b>Live</b>}</div>
@@ -54,7 +54,7 @@ export default function WebinarsPage() {
         ))}
       </section>
 
-      <div className="marketing-cta">
+      <div id="webinars-cta" className="marketing-cta">
         <h2>Never miss an event</h2>
         <p>Get updates on new masterclasses and platform walkthroughs.</p>
         <Link className="marketing-button" href="/signup">Join mailing list</Link>

@@ -17,6 +17,7 @@ import {
   useTransform,
 } from "framer-motion";
 import { rootUrl } from "../lib/urls";
+import Link from "next/link";
 
 const liveQuestions = [
   {
@@ -151,18 +152,18 @@ export function HomeHero() {
           </p>
 
           <div className="home-hero__actions">
-            <a
+            <Link
               className="btn-quiz home-hero__primary"
               href={rootUrl("/signup?role=host")}
             >
               <PlayCircle size={19} aria-hidden="true" />
               <span>Go Live Now</span>
               <ArrowRight size={18} aria-hidden="true" />
-            </a>
-            <a className="home-hero__secondary" href={rootUrl("/login")}>
+            </Link>
+            <Link className="home-hero__secondary" href={rootUrl("/login")}>
               <Trophy size={18} aria-hidden="true" />
               <span>See the Champions</span>
-            </a>
+            </Link>
           </div>
 
         </motion.div>

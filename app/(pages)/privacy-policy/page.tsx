@@ -19,11 +19,11 @@ const sections = [
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="marketing-page marketing-page--narrow">
-      <header className="marketing-hero"><span className="marketing-eyebrow">Your data</span><h1>Privacy <em>Policy</em></h1><p>Effective date: June 26, 2026</p></header>
-      <div className="policy-layout">
-        <nav className="policy-nav" aria-label="Privacy sections">{sections.map(([id, title]) => <a href={`#${id}`} key={id}>{title}</a>)}</nav>
-        <article className="policy-content">
+    <main id="privacy-policy" className="marketing-page marketing-page--narrow">
+      <header id="privacy-header" className="marketing-hero"><span className="marketing-eyebrow">Your data</span><h1>Privacy <em>Policy</em></h1><p>Effective date: June 26, 2026</p></header>
+      <div id="privacy-layout" className="policy-layout">
+        <nav id="privacy-navigation" className="policy-nav" aria-label="Privacy sections">{sections.map(([id, title]) => <a href={`#${id}`} key={id}>{title}</a>)}</nav>
+        <article id="privacy-content" className="policy-content">
           {sections.map(([id, title, text], index) => <section id={id} key={id}><span>{String(index + 1).padStart(2, "0")}</span><h2>{title}</h2><p>{text}</p></section>)}
           <div className="marketing-cta"><h2>Questions or data requests?</h2><p>Send a formal inquiry through our operations portal.</p><Link className="marketing-button" href="/contact-us">Go to contact desk</Link></div>
         </article>

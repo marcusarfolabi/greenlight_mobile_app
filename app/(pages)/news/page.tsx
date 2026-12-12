@@ -28,16 +28,16 @@ async function getNews(): Promise<NewsItem[]> {
 export default async function NewsPage() {
   const news = await getNews();
   return (
-    <main className="marketing-page marketing-page--narrow">
-      <header className="marketing-hero">
+    <main id="news" className="marketing-page marketing-page--narrow">
+      <header id="news-header" className="marketing-hero">
         <span className="marketing-eyebrow">Platform updates</span>
         <h1>Greenlight <em>News</em></h1>
         <p>Product launches, platform updates, and quiz strategy insights.</p>
       </header>
       {news.length === 0 ? (
-        <article className="marketing-card"><h2>No news published yet</h2><p>Check back soon for the latest Greenlight Quiz updates.</p></article>
+        <article id="news-empty" className="marketing-card"><h2>No news published yet</h2><p>Check back soon for the latest Greenlight Quiz updates.</p></article>
       ) : (
-        <section className="news-grid" aria-label="News articles">
+        <section id="news-articles" className="news-grid" aria-label="News articles">
           {news.map((item) => (
             <article className="news-card" key={item.slug}>
               <h2>{item.title}</h2>

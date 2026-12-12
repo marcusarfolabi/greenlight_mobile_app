@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { resolveMarketingHref } from "../../lib/urls";
+import Link from "next/link";
 import { FaLinkedin } from "react-icons/fa";
 import { SiFacebook, SiInstagram, SiTiktok, SiX } from "react-icons/si";
 
@@ -59,7 +60,7 @@ export function Footer() {
               <ul>
                 {section.links.map(([name, href]) => (
                   <li key={name}>
-                    <a href={resolveMarketingHref(href)}>{name}</a>
+                    <Link href={resolveMarketingHref(href)}>{name}</Link>
                   </li>
                 ))}
               </ul>
@@ -111,12 +112,12 @@ export function Footer() {
 
         <div className="landing-footer__bottom">
           <p>Copyright © {currentYear} Green Light Quiz. All Rights Reserved.</p>
-          <a href={resolveMarketingHref("/")}>
+          <Link href={resolveMarketingHref("/")}>
             <Image src="/greenlight.png" alt="" width={22} height={22} />
             <span>
               Green <b>Light Quiz</b>
             </span>
-          </a>
+          </Link>
         </div>
       </div>
     </footer>
