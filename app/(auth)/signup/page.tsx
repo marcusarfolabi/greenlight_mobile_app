@@ -643,7 +643,6 @@ function SignupContent() {
                   I agree to the{" "}
                   <Link
                     href={resolveMarketingHref("/terms-and-conditions")}
-                    target="_blank"
                     rel="noopener noreferrer"
                   >
                     Terms
@@ -651,7 +650,6 @@ function SignupContent() {
                   and{" "}
                   <Link
                     href={resolveMarketingHref("/privacy-policy")}
-                    target="_blank"
                     rel="noopener noreferrer"
                   >
                     Privacy Policy

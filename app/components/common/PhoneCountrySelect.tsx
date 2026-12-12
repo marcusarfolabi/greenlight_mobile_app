@@ -39,7 +39,7 @@ export function PhoneCountrySelect({
   });
 
   useEffect(() => {
-    const handleOutsideClick = (event: MouseEvent) => {
+    const handleOutsideClick = (event: MouseEvent | TouchEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -49,8 +49,19 @@ export function PhoneCountrySelect({
     };
 
     document.addEventListener("mousedown", handleOutsideClick);
-    return () =>
+    document.addEventListener("touchstart", handleOutsideClick);
+    return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("touchstart", handleOutsideClick);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
   }, []);
 
   return (
@@ -114,6 +125,7 @@ export function PhoneCountrySelect({
                 key={option.value}
                 onClick={() => {
                   onChange(option.value);
+                  setSearch("");
                   setIsOpen(false);
                 }}
               >
