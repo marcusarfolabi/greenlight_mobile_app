@@ -49,7 +49,7 @@ export default function GuestArenaHeader({
       </div>
         <div className="game-lobby__access">
         <strong>{accessCode || "----"}</strong>
-        <p>Scan the QR or enter this code to join.</p>
+        <p>Scan or enter code to join.</p>
       </div>
       <div className="game-lobby__header-actions">
         {status && (

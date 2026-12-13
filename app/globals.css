@@ -8527,7 +8527,7 @@ a:focus-visible {
 
 .game-lobby__header {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 5.5rem 1fr auto;
   align-items: center;
   gap: 0.65rem;
   max-width: 56rem;
@@ -8661,9 +8661,13 @@ a:focus-visible {
     gap: 0.2rem;
   }
 
-  .game-quiz__header .game-lobby__header-actions .game-lobby__status,
-  .game-quiz__header .game-lobby__header-actions .game-lobby__volume {
+  .game-quiz__header .game-lobby__header-actions .game-lobby__status {
     display: none;
+  }
+
+  .game-quiz__header .game-lobby__header-actions .game-lobby__volume {
+    width: 2.75rem;
+    padding-inline: 0.3rem;
   }
 
   .game-quiz__header .game-lobby__header-actions button {
@@ -9630,26 +9634,26 @@ a:focus-visible {
 }
 
 @media (max-width: 359px) {
-  .game-quiz__header {
+  .game-quiz .game-quiz__header {
     grid-template-columns: 4rem minmax(0, 1fr) auto;
   }
 
   .game-lobby__header {
-    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    grid-template-columns: 4.5rem 1fr auto;
     gap: 0.35rem;
   }
 
-  .game-lobby__header .game-lobby__qr-code {
+  .game-quiz__header .game-lobby__qr-code {
     width: 4rem;
     height: 4rem;
   }
 
-  .game-lobby__header .game-lobby__qr-code svg {
+  .game-quiz__header .game-lobby__qr-code svg {
     width: 60px;
     height: 60px;
   }
 
-  .game-lobby__header strong {
+  .game-quiz__header .game-lobby__access strong {
     font-size: 1.75rem;
   }
 
