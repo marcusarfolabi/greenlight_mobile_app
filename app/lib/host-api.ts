@@ -203,6 +203,12 @@ export const hostApi = {
     );
     return data;
   },
+  async deleteArenaSessions(arenaId: string) {
+    const { data } = await api.delete<{ deleted_sessions: number }>(
+      `/arenas/${arenaId}/sessions`,
+    );
+    return data;
+  },
   async getArenaSession(arenaId: string, sessionId: string) {
     const { data } = await api.get<ArenaSessionDetail>(
       `/arenas/${arenaId}/sessions/${sessionId}`,

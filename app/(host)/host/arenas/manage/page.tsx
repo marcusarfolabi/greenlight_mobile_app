@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Edit3, History, Play, Trash2, Trophy, Users } from "lucide-react";
+import { Edit3, History, PersonSitting, Play, Trash2, Trophy, Users } from "lucide-react";
 import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
 import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
 import { ConfirmModal } from "@/app/components/common/ConfirmModal";
@@ -17,6 +17,9 @@ function ManageArenaContent() {
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [clearingHistory, setClearingHistory] = useState(false);
+  const [clearHistoryConfirmOpen, setClearHistoryConfirmOpen] = useState(false);
+  const [historyDeleteError, setHistoryDeleteError] = useState("");
 
   useEffect(() => {
     if (!arenaId) return;
@@ -43,20 +46,44 @@ function ManageArenaContent() {
     }
   };
 
+  const clearGameHistory = async () => {
+    setClearingHistory(true);
+    setHistoryDeleteError("");
+    try {
+      await hostApi.deleteArenaSessions(arenaId);
+      setClearHistoryConfirmOpen(false);
+      router.push(`/host/arenas/manage/sessions?arenaId=${encodeURIComponent(arenaId)}`);
+    } catch {
+      setHistoryDeleteError("Could not delete game history. Please try again.");
+    } finally {
+      setClearingHistory(false);
+    }
+  };
+
   return (
     <main id={`arena-detail-${arenaId}`} className="host-page">
       <header id="arena-detail-header" className="host-page__header">
         <div><h1>{arena.arena_name}</h1><p>{arena.is_public ? "Public" : "Private"} live quiz session · #{arena.access_code}</p></div>
-        <Link className="host-primary-button" href={`/host/arenas/manage/start?arenaId=${encodeURIComponent(arenaId)}`}><Play /> Start</Link>
+        <Link className="host-primary-button" href={`/host/arenas/manage/start?arenaId=${encodeURIComponent(arenaId)}`}><PersonSitting /> Lobby</Link>
         <button className="host-danger-button" type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={deleting}><Trash2 /> {deleting ? "Deleting..." : "Delete"}</button>
       </header>
       <section id="arena-detail-actions" className="host-action-grid">
         <Link id="arena-detail-control" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /><span><strong>Control room</strong><small>Manage live rounds</small></span></Link>
         <Link id="arena-detail-edit" href={`/host/arenas/manage/edit?arenaId=${encodeURIComponent(arenaId)}`}><Edit3 /><span><strong>Edit arena</strong><small>Update questions</small></span></Link>
-        <Link id="arena-detail-players" href={`/host/arenas/manage/players?arenaId=${encodeURIComponent(arenaId)}`}><Users /><span><strong>Participants</strong><small>View joined players</small></span></Link>
-        <Link id="arena-detail-leaderboard" href={`/host/arenas/manage/leaderboard?arenaId=${encodeURIComponent(arenaId)}`}><Trophy /><span><strong>Leaderboard</strong><small>View rankings</small></span></Link>
         <Link id="arena-detail-sessions" href={`/host/arenas/manage/sessions?arenaId=${encodeURIComponent(arenaId)}`}><History /><span><strong>Game history</strong><small>Browse past runs</small></span></Link>
+        <button
+          id="arena-detail-clear-history"
+          className="host-danger-button"
+          type="button"
+          onClick={() => setClearHistoryConfirmOpen(true)}
+          disabled={clearingHistory}
+        >
+          <Trash2 /> Clear game history
+        </button>
       </section>
+      {historyDeleteError && (
+        <p className="host-form__error" role="alert">{historyDeleteError}</p>
+      )}
       <section id="arena-detail-questions" className="host-section">
         <div className="arena-question-section__heading">
           <div>
@@ -82,6 +109,15 @@ function ManageArenaContent() {
         loading={deleting}
         onConfirm={deleteArena}
         onCancel={() => setDeleteConfirmOpen(false)}
+      />
+      <ConfirmModal
+        open={clearHistoryConfirmOpen}
+        title="Clear game history?"
+        description="All previous runs, participant records, answers, and linked payout or banking data will be permanently deleted. The current session will be kept."
+        confirmLabel="Clear history"
+        loading={clearingHistory}
+        onConfirm={clearGameHistory}
+        onCancel={() => setClearHistoryConfirmOpen(false)}
       />
     </main>
   );
