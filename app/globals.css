@@ -1484,10 +1484,6 @@ body {
   padding: 0.5rem 0 5.5rem;
 }
 
-.host-page--narrow {
-  max-width: 54rem;
-}
-
 .host-page__header {
   display: grid;
   gap: 1rem;

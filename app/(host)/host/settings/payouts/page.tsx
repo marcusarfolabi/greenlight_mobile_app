@@ -198,7 +198,7 @@ export default function PayoutSettingsPage() {
   };
 
   return (
-    <main id="settings-payouts" className="host-page host-page--narrow">
+    <main id="settings-payouts" className="host-page">
       <header className="host-page__header">
         <div>
           <span className="host-eyebrow">Payments</span>

@@ -131,6 +131,17 @@ export type OrganizationSubscription = {
   current_period_end: string | null;
 };
 
+export type OrganizationSettings = {
+  name: string;
+  brand_color: string;
+  show_leaderboard: boolean;
+  show_final_podium: boolean;
+  engagement_overlays: boolean;
+  is_public: boolean;
+  timer_enabled: boolean;
+  waiting_lobby: boolean;
+};
+
 export type SubscriptionPaymentIntent = {
   client_secret: string;
   payment_intent_id: string;
@@ -454,7 +465,7 @@ export const hostApi = {
     return data;
   },
   async getOrganizationSettings() {
-    const { data } = await api.get<Record<string, unknown>>("/organization/settings");
+    const { data } = await api.get<OrganizationSettings>("/organization/settings");
     return data;
   },
   async updateOrganizationSettings(payload: Record<string, unknown>) {

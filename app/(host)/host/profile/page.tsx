@@ -36,7 +36,7 @@ export default function HostProfilePage() {
   };
 
   return (
-    <main id="host-profile" className="host-page host-page--narrow">
+    <section id="host-profile" className="host-page">
       <header id="host-profile-header" className="host-page__header"><div><span className="host-eyebrow">Account</span><h1>Profile</h1><p>Manage your host identity and contact details.</p></div></header>
       {loading ? <div className="host-loading">Loading profile...</div> : (
         <form id="host-profile-form" className="host-form" onSubmit={saveProfile}>
@@ -48,6 +48,6 @@ export default function HostProfilePage() {
           <button className="host-primary-button" type="submit" disabled={saving}><Save /> {saving ? "Saving..." : "Save profile"}</button>
         </form>
       )}
-    </main>
+    </section>
   );
 }

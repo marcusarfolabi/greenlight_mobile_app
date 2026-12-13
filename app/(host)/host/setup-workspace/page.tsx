@@ -19,7 +19,7 @@ export default function SetupWorkspacePage() {
   };
 
   return (
-    <main id="setup-workspace" className="host-page host-page--narrow">
+    <main id="setup-workspace" className="host-page">
       <header id="setup-workspace-header" className="host-page__header"><div><span className="host-eyebrow">Workspace</span><h1>Setup workspace</h1><p>Configure the organization that will host your arenas.</p></div></header>
       <form id="setup-workspace-form" className="host-form" onSubmit={submit}>
         {saved && <p className="host-form__success" role="status"><Check /> Workspace settings saved.</p>}

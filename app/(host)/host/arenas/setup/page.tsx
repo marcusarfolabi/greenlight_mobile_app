@@ -480,7 +480,7 @@ export default function SetupArenaPage() {
   };
 
   return (
-    <main id="setup-arena" className="host-page host-page--narrow">
+    <main id="setup-arena" className="host-page">
       <header className="host-page__header mobile-setup__header">
         <div>
           <span className="host-eyebrow">New session</span>

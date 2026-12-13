@@ -174,7 +174,7 @@ export default function BillingPage() {
   };
 
   return (
-    <main id="host-billing" className="host-page">
+    <section id="host-billing" className="host-page">
       <header id="host-billing-header" className="host-page__header">
         <div>
           <span className="host-eyebrow">Billing</span>
@@ -378,6 +378,6 @@ export default function BillingPage() {
           </section>
         </>
       )}
-    </main>
+    </section>
   );
 }

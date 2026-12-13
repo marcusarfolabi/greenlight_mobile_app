@@ -12,7 +12,6 @@ import {
   PanelLeftOpen,
   PanelRightOpen,
   Settings,
-  Trophy,
   UserRound,
   Users,
   Wallet,
@@ -110,7 +109,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <span className="dashboard-settings__heading">Settings</span>
           {[
             { href: "/host/settings/branding", label: "Branding", icon: Settings },
-            { href: "/host/settings/visibility", label: "Visibility", icon: Trophy },
             { href: "/host/settings/wallet", label: "Wallet", icon: Wallet },
             { href: "/host/settings/payouts", label: "Payouts", icon: CreditCard },
           ].map((item) => {
