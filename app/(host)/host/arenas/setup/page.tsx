@@ -3,14 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import {
-  Plus,
-  Save,
-  Sparkles,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { Plus, Save, Sparkles, Trash2, Upload, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { ArenaInput } from "@/app/components/common/ArenaInput";
 import ArenaInputCheck from "@/app/components/common/ArenaInputCheck";
@@ -88,7 +81,10 @@ function hasOptions(type: ArenaQuestionType) {
   );
 }
 
-function toQuestionForm(question: ArenaQuestion, id: number): ArenaQuestionForm {
+function toQuestionForm(
+  question: ArenaQuestion,
+  id: number,
+): ArenaQuestionForm {
   return {
     id,
     prompt_text: question.prompt_text,
@@ -220,7 +216,11 @@ export default function SetupArenaPage() {
             ? ""
             : correctAnswer === optionIndex
               ? ""
-              : String(correctAnswer > optionIndex ? correctAnswer - 1 : correctAnswer);
+              : String(
+                  correctAnswer > optionIndex
+                    ? correctAnswer - 1
+                    : correctAnswer,
+                );
         const nextCorrectAnswers = question.correct_answers
           .map(Number)
           .filter((answerIndex) => answerIndex !== optionIndex)
@@ -272,13 +272,17 @@ export default function SetupArenaPage() {
     for (const [index, question] of questions.entries()) {
       const questionNumber = index + 1;
       if (question.prompt_text.trim().length < 5) {
-        toast.error(`Question ${questionNumber} must be at least 5 characters.`);
+        toast.error(
+          `Question ${questionNumber} must be at least 5 characters.`,
+        );
         return false;
       }
 
       const timeLimit = Number(question.time_limit);
       if (!Number.isInteger(timeLimit) || timeLimit < 5 || timeLimit > 300) {
-        toast.error(`Question ${questionNumber} time limit must be 5–300 seconds.`);
+        toast.error(
+          `Question ${questionNumber} time limit must be 5–300 seconds.`,
+        );
         return false;
       }
 
@@ -293,7 +297,9 @@ export default function SetupArenaPage() {
           question.options.length < 2 ||
           question.options.some((option) => !option.trim())
         ) {
-          toast.error(`Question ${questionNumber} needs at least 2 non-empty options.`);
+          toast.error(
+            `Question ${questionNumber} needs at least 2 non-empty options.`,
+          );
           return false;
         }
         if (
@@ -302,14 +308,18 @@ export default function SetupArenaPage() {
           (question.correct_answer === "" ||
             Number(question.correct_answer) >= question.options.length)
         ) {
-          toast.error(`Select the correct answer for question ${questionNumber}.`);
+          toast.error(
+            `Select the correct answer for question ${questionNumber}.`,
+          );
           return false;
         }
         if (
           question.type === "multiple_select" &&
           question.correct_answers.length === 0
         ) {
-          toast.error(`Select at least one correct option for question ${questionNumber}.`);
+          toast.error(
+            `Select at least one correct option for question ${questionNumber}.`,
+          );
           return false;
         }
       } else if (!question.correct_answer.trim()) {
@@ -362,7 +372,9 @@ export default function SetupArenaPage() {
         questions: formattedQuestions,
       });
       toast.success("Arena created successfully.");
-      router.push(`/host/arenas/manage?arenaId=${encodeURIComponent(arena.id)}`);
+      router.push(
+        `/host/arenas/manage?arenaId=${encodeURIComponent(arena.id)}`,
+      );
     } catch (createError: unknown) {
       const message = getErrorMessage(createError, "Failed to create arena.");
       setError(message);
@@ -417,7 +429,8 @@ export default function SetupArenaPage() {
         const questionsSection = questionsSectionRef.current;
         if (!questionsSection) return;
         questionsSection.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+            .matches
             ? "auto"
             : "smooth",
           block: "start",
@@ -497,7 +510,10 @@ export default function SetupArenaPage() {
       </header>
 
       {showAiGenerator && (
-        <section className="mobile-setup__panel" aria-label="Generate questions with AI">
+        <section
+          className="mobile-setup__panel"
+          aria-label="Generate questions with AI"
+        >
           <div className="mobile-setup__panel-heading">
             <div>
               <span>AI question generation</span>
@@ -561,7 +577,10 @@ export default function SetupArenaPage() {
       )}
 
       {showUploadPreview && (
-        <section className="mobile-setup__panel" aria-label="Preview uploaded questions">
+        <section
+          className="mobile-setup__panel"
+          aria-label="Preview uploaded questions"
+        >
           <div className="mobile-setup__panel-heading">
             <div>
               <span>Question import</span>
@@ -646,13 +665,15 @@ export default function SetupArenaPage() {
                       {uploadPreview.sample.map((sample, index) => (
                         <tr key={`${sample.prompt_text}-${index}`}>
                           <td>{index + 1}</td>
-                          <td title={sample.prompt_text}>{sample.prompt_text}</td>
+                          <td title={sample.prompt_text}>
+                            {sample.prompt_text}
+                          </td>
                           <td title={sample.options?.join(", ")}>
                             {sample.options?.join(", ") || "—"}
                           </td>
                           <td>
                             {sample.correct_option_index == null
-                              ? sample.correct_answer ?? "—"
+                              ? (sample.correct_answer ?? "—")
                               : `Option ${sample.correct_option_index + 1}`}
                           </td>
                         </tr>
@@ -715,7 +736,9 @@ export default function SetupArenaPage() {
         >
           <div className="mobile-setup__section-heading">
             <div>
-              <span>{questions.length} question{questions.length === 1 ? "" : "s"}</span>
+              <span>
+                {questions.length} question{questions.length === 1 ? "" : "s"}
+              </span>
               <h2>Build your quiz</h2>
             </div>
             <button
@@ -865,11 +888,7 @@ export default function SetupArenaPage() {
                   name={`question-${question.id}-correct`}
                   value={question.correct_answer}
                   onChange={(value) =>
-                    updateQuestionField(
-                      question.id,
-                      "correct_answer",
-                      value,
-                    )
+                    updateQuestionField(question.id, "correct_answer", value)
                   }
                   placeholder="Select the correct option"
                   options={question.options.map((_, optionIndex) => ({
