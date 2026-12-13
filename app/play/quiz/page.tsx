@@ -34,16 +34,31 @@ function QuizContent() {
   const [scoreboardVisible, setScoreboardVisible] = useState(false);
   const [scoreboard, setScoreboard] = useState<QuizScoreboardRow[]>([]);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [answerFeedback, setAnswerFeedback] = useState<{
+    index: number;
+    isCorrect: boolean;
+    timeTaken: number;
+    pointsEarned: number | null;
+  } | null>(null);
+  const [answerRevealVisible, setAnswerRevealVisible] = useState(false);
+  const [visibleQuestionText, setVisibleQuestionText] = useState("");
   const [socketReady, setSocketReady] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
   const scoreboardSoundRef = useRef<HTMLAudioElement | null>(null);
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
+  const revealSoundRef = useRef<HTMLAudioElement | null>(null);
   const waitingMusicRef = useRef<HTMLAudioElement | null>(null);
   const previousScoreboardVisibleRef = useRef(false);
   const countdownSoundPlayedRef = useRef(false);
+  const revealSoundPlayedRef = useRef(false);
+  const soundMutedRef = useRef(soundMuted);
   const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    soundMutedRef.current = soundMuted;
+  }, [soundMuted]);
 
   const playSound = useCallback(
     (kind: "answer" | "scoreboard") => {
@@ -95,6 +110,10 @@ function QuizContent() {
               scoreboard?: QuizScoreboardRow[];
               player_id?: number;
               player_name?: string;
+              is_correct?: boolean;
+              time_taken?: number;
+              points_earned?: number;
+              answer_selected?: number;
             };
           };
           if (
@@ -115,6 +134,9 @@ function QuizContent() {
             setQuestionIndex(index);
             setArena({ questions: [question] });
             setSelectedAnswer(null);
+            setAnswerFeedback(null);
+            setAnswerRevealVisible(false);
+            revealSoundPlayedRef.current = false;
             setScoreboardVisible(false);
             countdownSoundPlayedRef.current = false;
             setTimeRemaining(
@@ -139,6 +161,7 @@ function QuizContent() {
           ) {
             setArena(null);
             setCountdown(null);
+            setAnswerRevealVisible(true);
             setScoreboardVisible(true);
             setScoreboard(
               message.payload.scoreboard
@@ -152,8 +175,11 @@ function QuizContent() {
               setQuestionIndex(message.payload?.question_index || 0);
               setArena({ questions: [question] });
               setSelectedAnswer(null);
+              setAnswerFeedback(null);
+              setAnswerRevealVisible(false);
               setScoreboardVisible(false);
               countdownSoundPlayedRef.current = false;
+              revealSoundPlayedRef.current = false;
               setTimeRemaining(question.time_limit_seconds);
               setCountdown(null);
             }
@@ -162,8 +188,24 @@ function QuizContent() {
             setArena(null);
             setCountdown(null);
             setSelectedAnswer(null);
+            setAnswerFeedback(null);
+            setAnswerRevealVisible(false);
             setScoreboardVisible(false);
             setTimeRemaining(0);
+          }
+          if (
+            message.type === "player_score_update" &&
+            message.payload?.player_name?.toLowerCase() === playerName.toLowerCase()
+          ) {
+            const answerIndex = Number(message.payload.answer_selected);
+            if (Number.isInteger(answerIndex)) {
+              setAnswerFeedback({
+                index: answerIndex,
+                isCorrect: Boolean(message.payload.is_correct),
+                timeTaken: Number(message.payload.time_taken || 0),
+                pointsEarned: Number(message.payload.points_earned || 0),
+              });
+            }
           }
           if (message.type === "countdown") {
             const remaining = Number(message.payload?.countdown);
@@ -181,8 +223,18 @@ function QuizContent() {
             message.type === "scoreboard_update" ||
             message.type === "all_players_answered"
           ) {
+            setAnswerRevealVisible(true);
             setScoreboardVisible(true);
             setTimeRemaining(0);
+            if (!soundMutedRef.current && !revealSoundPlayedRef.current) {
+              revealSoundPlayedRef.current = true;
+              if (!revealSoundRef.current) {
+                revealSoundRef.current = new Audio("/audios/lobby5.mp3");
+                revealSoundRef.current.volume = 0.2;
+              }
+              revealSoundRef.current.currentTime = 0;
+              void revealSoundRef.current.play().catch(() => undefined);
+            }
             setScoreboard(
               (message.payload?.scoreboard || [])
                 .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))
@@ -234,7 +286,22 @@ function QuizContent() {
     const timer = window.setInterval(() => {
       setTimeRemaining((current) => {
         const next = Math.max(0, current - 1);
-        if (next === 0) setScoreboardVisible(true);
+        if (next === 0) {
+          setAnswerRevealVisible(true);
+          setScoreboardVisible(true);
+          if (
+            !soundMuted &&
+            !revealSoundPlayedRef.current
+          ) {
+            revealSoundPlayedRef.current = true;
+            if (!revealSoundRef.current) {
+              revealSoundRef.current = new Audio("/audios/lobby5.mp3");
+              revealSoundRef.current.volume = 0.2;
+            }
+            revealSoundRef.current.currentTime = 0;
+            void revealSoundRef.current.play().catch(() => undefined);
+          }
+        }
         return next;
       });
     }, 1000);
@@ -277,6 +344,31 @@ function QuizContent() {
   const question = arena?.questions?.[questionIndex] || arena?.questions?.[0];
 
   useEffect(() => {
+    if (!question) {
+      queueMicrotask(() => setVisibleQuestionText(""));
+      return;
+    }
+    if (reduceMotion) {
+      queueMicrotask(() =>
+        setVisibleQuestionText(question.prompt_text),
+      );
+      return;
+    }
+
+    queueMicrotask(() => setVisibleQuestionText(""));
+    let characterIndex = 0;
+    const typingTimer = window.setInterval(() => {
+      characterIndex += 1;
+      setVisibleQuestionText(question.prompt_text.slice(0, characterIndex));
+      if (characterIndex >= question.prompt_text.length) {
+        window.clearInterval(typingTimer);
+      }
+    }, 18);
+
+    return () => window.clearInterval(typingTimer);
+  }, [question, reduceMotion]);
+
+  useEffect(() => {
     const isWaiting = !question && !scoreboardVisible;
 
     if (!isWaiting || soundMuted) {
@@ -308,6 +400,15 @@ function QuizContent() {
   const submitAnswer = (optionIndex: number) => {
     if (selectedAnswer !== null || !question) return;
     setSelectedAnswer(optionIndex);
+    setAnswerFeedback({
+      index: optionIndex,
+      isCorrect: optionIndex === question.correct_option_index,
+      timeTaken: Math.max(
+        0,
+        question.time_limit_seconds - timeRemaining,
+      ),
+      pointsEarned: null,
+    });
     playSound("answer");
     const timeTaken = Math.max(0, question.time_limit_seconds - timeRemaining);
     if (socketRef.current?.readyState === WebSocket.OPEN) {
@@ -473,37 +574,79 @@ function QuizContent() {
               <span>sec</span>
             </div>
 
-            <h1>{question.prompt_text}</h1>
+            <h1 className="game-quiz__typed-question">
+              {visibleQuestionText}
+              {!reduceMotion &&
+                visibleQuestionText.length < question.prompt_text.length && (
+                  <span className="game-quiz__typing-cursor" aria-hidden="true" />
+                )}
+            </h1>
 
-            {selectedAnswer !== null ? (
-              <motion.div
-                className="game-quiz__answer-lock"
-                initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-              >
-                <Check />
-                <div>
-                  <strong>Answer locked</strong>
-                  <span>{question.options[selectedAnswer]}</span>
-                </div>
-              </motion.div>
-            ) : (
-              <div className="game-quiz__options">
-                {question.options.map((option, index) => (
+            <div className="game-quiz__options">
+              {question.options.map((option, index) => {
+                const isSelected = selectedAnswer === index;
+                const isCorrect =
+                  answerRevealVisible &&
+                  answerFeedback?.index === index &&
+                  answerFeedback.isCorrect;
+                return (
                   <motion.button
                     type="button"
                     key={`${option}-${index}`}
-                    className={`game-quiz__option game-quiz__option--${index % 4}`}
+                    className={[
+                      "game-quiz__option",
+                      `game-quiz__option--${index % 4}`,
+                      isSelected ? "game-quiz__option--selected" : "",
+                      isCorrect ? "game-quiz__option--correct" : "",
+                      answerRevealVisible &&
+                      answerFeedback &&
+                      isSelected &&
+                      !isCorrect
+                        ? "game-quiz__option--wrong"
+                        : "",
+                    ].join(" ")}
                     onClick={() => submitAnswer(index)}
-                    whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                    disabled={timeRemaining <= 0}
+                    whileTap={
+                      reduceMotion ? undefined : { scale: 0.96, rotate: -1 }
+                    }
+                    disabled={timeRemaining <= 0 || selectedAnswer !== null}
+                    aria-pressed={isSelected}
                   >
-                    <span>{String.fromCharCode(65 + index)}</span>
+                    <motion.span
+                      animate={
+                        isSelected && reduceMotion
+                          ? undefined
+                          : isSelected
+                            ? { scale: [1, 1.18, 1], rotate: [0, -5, 5, 0] }
+                            : undefined
+                      }
+                      transition={{ duration: 0.42 }}
+                    >
+                      {isSelected ? <Check /> : String.fromCharCode(65 + index)}
+                    </motion.span>
                     <strong>{option}</strong>
+                    {isSelected && answerFeedback && (
+                      <motion.div
+                        className="game-quiz__option-result"
+                        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                      >
+                        <strong>
+                          {!answerRevealVisible
+                            ? "Locked"
+                            : answerFeedback.pointsEarned === null
+                              ? "0 pts"
+                              : `+${answerFeedback.pointsEarned}`}
+                        </strong>
+                        <small>
+                          {answerFeedback.timeTaken.toFixed(1)}s
+                        </small>
+                      </motion.div>
+                    )}
                   </motion.button>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
           </section>
         )}
       </div>

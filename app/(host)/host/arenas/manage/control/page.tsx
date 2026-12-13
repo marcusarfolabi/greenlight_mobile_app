@@ -813,6 +813,7 @@ function ControlContent() {
     </main>
   );
 }
+
 export default function ControlPage() {
   return (
     <Suspense fallback={<main className="host-page" />}>
