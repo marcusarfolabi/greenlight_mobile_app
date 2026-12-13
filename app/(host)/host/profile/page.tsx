@@ -3,15 +3,46 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Building2, Save, UserRound } from "lucide-react";
 import { ArenaInput } from "@/app/components/common/ArenaInput";
+import { ArenaSelect } from "@/app/components/common/ArenaSelect";
+import { PhoneCountrySelect } from "@/app/components/common/PhoneCountrySelect";
+import {
+  COUNTRY_DIAL_CODES,
+  PHONE_COUNTRY_OPTIONS,
+} from "@/app/lib/country-dial-codes";
+import { INDUSTRY_OPTIONS } from "@/app/lib/industry-options";
 import {
   hostApi,
   type HostUserProfile,
   type OrganizationProfile,
 } from "@/app/lib/host-api";
 
+function getPhoneParts(phoneNumber: string | null) {
+  const digits = (phoneNumber ?? "").replace(/\D/g, "");
+  if (!digits) return { countryCode: "gb", nationalNumber: "" };
+
+  const match = Object.entries(COUNTRY_DIAL_CODES)
+    .sort(([, left], [, right]) => right.dialCode.length - left.dialCode.length)
+    .find(([, country]) => digits.startsWith(country.dialCode));
+
+  if (!match) {
+    return {
+      countryCode: "gb",
+      nationalNumber: digits.replace(/^0+/, ""),
+    };
+  }
+
+  const [countryCode, country] = match;
+  return {
+    countryCode,
+    nationalNumber: digits.slice(country.dialCode.length),
+  };
+}
+
 export default function HostProfilePage() {
   const [profile, setProfile] = useState<HostUserProfile | null>(null);
   const [organization, setOrganization] = useState<OrganizationProfile | null>(null);
+  const [phoneCountryCode, setPhoneCountryCode] = useState("gb");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [organizationLoading, setOrganizationLoading] = useState(true);
   const [profileLoadingError, setProfileLoadingError] = useState("");
@@ -20,6 +51,14 @@ export default function HostProfilePage() {
   const [organizationMessage, setOrganizationMessage] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingOrganization, setSavingOrganization] = useState(false);
+  const organizationIndustryOptions =
+    organization?.industry &&
+    !INDUSTRY_OPTIONS.some((option) => option.value === organization.industry)
+      ? [
+          { value: organization.industry, label: organization.industry },
+          ...INDUSTRY_OPTIONS,
+        ]
+      : INDUSTRY_OPTIONS;
 
   useEffect(() => {
     let active = true;
@@ -27,7 +66,12 @@ export default function HostProfilePage() {
     hostApi
       .getProfile()
       .then((data) => {
-        if (active) setProfile(data);
+        if (active) {
+          setProfile(data);
+          const phoneParts = getPhoneParts(data.phone_number);
+          setPhoneCountryCode(phoneParts.countryCode);
+          setPhoneNumber(phoneParts.nationalNumber);
+        }
       })
       .catch(() => {
         if (active) setProfileLoadingError("Unable to load your personal profile.");
@@ -60,6 +104,8 @@ export default function HostProfilePage() {
     setSavingProfile(true);
     setProfileMessage("");
     const form = new FormData(event.currentTarget);
+    const nationalNumber = phoneNumber.replace(/\D/g, "").replace(/^0+/, "");
+    const dialCode = COUNTRY_DIAL_CODES[phoneCountryCode].dialCode;
 
     try {
       setProfile(
@@ -68,7 +114,7 @@ export default function HostProfilePage() {
           email: String(form.get("email") ?? ""),
           first_name: String(form.get("first_name") ?? ""),
           last_name: String(form.get("last_name") ?? ""),
-          phone_number: String(form.get("phone_number") ?? ""),
+          phone_number: nationalNumber ? `+${dialCode}${nationalNumber}` : "",
         }),
       );
       setProfileMessage("Personal profile updated.");
@@ -172,12 +218,31 @@ export default function HostProfilePage() {
                 defaultValue={profile.email}
                 required
               />
-              <ArenaInput
-                label="Phone number"
-                name="phone_number"
-                type="tel"
-                defaultValue={profile.phone_number ?? ""}
-              />
+              <label>
+                <span>Phone number</span>
+                <div className="auth-page__phone">
+                  <div className="auth-page__phone-number">
+                    <PhoneCountrySelect
+                      value={phoneCountryCode}
+                      onChange={setPhoneCountryCode}
+                      options={PHONE_COUNTRY_OPTIONS}
+                    />
+                    <input
+                      name="phone_number"
+                      value={phoneNumber}
+                      onChange={(event) =>
+                        setPhoneNumber(
+                          event.target.value.replace(/\D/g, "").replace(/^0+/, ""),
+                        )
+                      }
+                      placeholder="Phone number"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel-national"
+                    />
+                  </div>
+                </div>
+              </label>
               <button
                 className="host-primary-button"
                 type="submit"
@@ -233,12 +298,17 @@ export default function HostProfilePage() {
                 maxLength={100}
                 required
               />
-              <ArenaInput
+              <ArenaSelect
                 label="Industry"
                 name="industry"
-                defaultValue={organization.industry}
-                maxLength={50}
-                required
+                options={organizationIndustryOptions}
+                value={organization.industry}
+                onChange={(industry) =>
+                  setOrganization((current) =>
+                    current ? { ...current, industry } : current,
+                  )
+                }
+                placeholder="Choose your industry"
               />
               <button
                 className="host-primary-button"

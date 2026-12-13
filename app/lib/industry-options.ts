@@ -1,0 +1,15 @@
+export const INDUSTRY_OPTIONS = [
+  { value: "tech_software", label: "Technology & Software" },
+  { value: "finance", label: "Financial Services" },
+  { value: "healthcare", label: "Healthcare & Life Sciences" },
+  { value: "professional_services", label: "Legal & Professional Services" },
+  { value: "education", label: "Education & E-learning" },
+  { value: "real_estate", label: "Real Estate & Construction" },
+  { value: "manufacturing_logistics", label: "Manufacturing & Logistics" },
+  { value: "government_public", label: "Government & Public Sector" },
+  { value: "nonprofit_ngo", label: "Non-Profit & NGOs" },
+  { value: "media_entertainment", label: "Media & Entertainment" },
+  { value: "events_agencies", label: "Events, Marketing & Agencies" },
+  { value: "gaming", label: "Gaming & Esports" },
+  { value: "other", label: "Personal / Other" },
+];
