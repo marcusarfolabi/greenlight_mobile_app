@@ -7949,6 +7949,112 @@ a:focus-visible {
   line-height: 1.45;
 }
 
+.game-lobby__waiting--countdown {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  min-height: 12rem;
+  border-color: color-mix(in srgb, var(--brand-primary) 44%, transparent);
+  background:
+    radial-gradient(
+      circle at 68% 50%,
+      color-mix(in srgb, var(--brand-primary) 17%, transparent),
+      transparent 55%
+    ),
+    rgb(255 255 255 / 6%);
+  padding: 1.25rem;
+  text-align: center;
+}
+
+.game-lobby__countdown-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 5vw, 2rem);
+  width: 100%;
+}
+
+.game-lobby__countdown-avatar {
+  width: clamp(5rem, 20vw, 7rem);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 2px solid rgb(255 255 255 / 28%);
+  border-radius: 1.65rem;
+  background: rgb(255 255 255 / 8%);
+  box-shadow: 0 0 2rem color-mix(in srgb, var(--brand-primary) 38%, transparent);
+}
+
+.game-lobby__countdown-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.game-lobby__countdown-copy {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+}
+
+.game-lobby__countdown-copy > span {
+  color: var(--brand-leaf);
+  font-size: 0.68rem;
+  font-weight: 950;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.game-lobby__waiting .game-lobby__countdown-number {
+  color: #fff;
+  font-size: clamp(4.5rem, 20vw, 8rem);
+  font-weight: 1000;
+  line-height: 0.85;
+  letter-spacing: -0.08em;
+  text-shadow: 0 0 2rem color-mix(in srgb, var(--brand-primary) 65%, transparent);
+  animation: game-start-pulse 1.2s ease-in-out infinite;
+}
+
+.game-lobby__waiting .game-lobby__countdown-number--static {
+  animation: none;
+}
+
+.game-lobby__waiting .game-lobby__countdown-copy p {
+  margin-top: 0.5rem;
+}
+
+.game-lobby__load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  border: 1px solid rgb(251 113 133 / 28%);
+  border-radius: 0.85rem;
+  background: rgb(127 29 29 / 18%);
+  padding: 0.7rem 0.85rem;
+}
+
+.game-lobby__load-error p {
+  margin: 0;
+  color: #fecdd3;
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.game-lobby__load-error button {
+  flex: 0 0 auto;
+  min-height: 2.25rem;
+  border: 1px solid rgb(255 255 255 / 15%);
+  border-radius: 0.65rem;
+  background: var(--brand-primary);
+  color: var(--brand-navy);
+  padding: 0.4rem 0.75rem;
+  font-size: 0.66rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
 .game-lobby__qr {
   display: grid;
   grid-template-columns: 8.25rem 1fr;

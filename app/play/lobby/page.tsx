@@ -65,6 +65,8 @@ function GameLobbyContent() {
   const [volume, setVolume] = useState(8);
   const [waitingDots, setWaitingDots] = useState(".");
   const [countdownValue, setCountdownValue] = useState<number | null>(null);
+  const [lobbyLoadError, setLobbyLoadError] = useState("");
+  const [lobbyRetryCount, setLobbyRetryCount] = useState(0);
   const [joinUrl, setJoinUrl] = useState(
     `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`,
   );
@@ -73,6 +75,11 @@ function GameLobbyContent() {
   const playerIdRef = useRef<string | null>(null);
   const previousPlayerCountRef = useRef(0);
   const joinSoundRef = useRef<HTMLAudioElement | null>(null);
+  const volumeRef = useRef(volume);
+
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
 
   const getStoredPlayerId = useCallback(() => {
     if (playerIdRef.current) return playerIdRef.current;
@@ -89,10 +96,10 @@ function GameLobbyContent() {
     if (!joinSoundRef.current) {
       joinSoundRef.current = new Audio("/audios/join.mp3");
     }
-    joinSoundRef.current.volume = volume / 100;
+    joinSoundRef.current.volume = volumeRef.current / 100;
     joinSoundRef.current.currentTime = 0;
     void joinSoundRef.current.play().catch(() => undefined);
-  }, [volume]);
+  }, []);
 
   useEffect(() => {
     const trackKey = `player_lobby_track_${queryName}`;
@@ -146,7 +153,7 @@ function GameLobbyContent() {
         ),
       );
     }
-  }, [pin, getStoredPlayerId]);
+  }, [pin]);
 
   useEffect(() => {
     if (!pin) {
@@ -156,6 +163,7 @@ function GameLobbyContent() {
 
     let mounted = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const requestController = new AbortController();
 
     const mapPlayers = (items: LobbyPlayer[]) =>
       items.map((player, index) => ({
@@ -171,7 +179,13 @@ function GameLobbyContent() {
         const savedStyle =
           localStorage.getItem(`player_avatar_style_${queryName}`) ||
           DICEBEAR_GAMY_STYLES[0];
-        const joined = await validateAccessCode(pin, queryName, savedStyle);
+        const joined = await validateAccessCode(
+          pin,
+          queryName,
+          savedStyle,
+          requestController.signal,
+        );
+        if (!mounted) return;
         playerIdRef.current = String(joined.player_id);
         localStorage.setItem(
           "active_arena_session",
@@ -185,10 +199,11 @@ function GameLobbyContent() {
         localStorage.setItem("current_access_code", pin);
         localStorage.setItem("current_player_name", joined.player_username);
 
-        const info = await getLobbyInfo(pin);
+        const info = await getLobbyInfo(pin, requestController.signal);
         if (!mounted) return;
         const lobbyPlayers = mapPlayers(info.players || []);
         setPlayers(lobbyPlayers);
+        setLobbyLoadError("");
         previousPlayerCountRef.current = lobbyPlayers.length;
         const current = lobbyPlayers.find(
           (player) => player.name.toLowerCase() === queryName.toLowerCase(),
@@ -204,7 +219,11 @@ function GameLobbyContent() {
           setAvatarIndex(savedIndex >= 0 ? savedIndex : 0);
         }
       } catch (error) {
+        if (!mounted || requestController.signal.aborted) return;
         console.error("Failed to load lobby", error);
+        setLobbyLoadError(
+          "Couldn't connect to the arena. Check your connection and try again.",
+        );
       }
     };
 
@@ -314,11 +333,12 @@ function GameLobbyContent() {
 
     return () => {
       mounted = false;
+      requestController.abort();
       if (reconnectTimer) clearTimeout(reconnectTimer);
       wsRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pin, queryName, router, playJoinSound]);
+  }, [pin, queryName, router, playJoinSound, getStoredPlayerId, lobbyRetryCount]);
 
   const changeAvatar = () => {
     const nextIndex = (avatarIndex + 1) % DICEBEAR_GAMY_STYLES.length;
@@ -500,46 +520,83 @@ function GameLobbyContent() {
           ))}
         </div>
 
-        <div className="game-lobby__waiting">
-          <motion.div
-            className="game-lobby__waiting-radar"
-            animate={
-              reduceMotion
-                ? { opacity: 1 }
-                : { rotate: [0, 360], scale: [1, 1.04, 1] }
-            }
-            transition={{
-              rotate: {
-                duration: 3.2,
-                repeat: reduceMotion ? 0 : Infinity,
-                ease: "linear",
-              },
-              scale: {
-                duration: 1.6,
-                repeat: reduceMotion ? 0 : Infinity,
-                ease: "easeInOut",
-              },
-            }}
-            aria-hidden="true"
-          >
-            <span />
-          </motion.div>
-          <div>
-            <strong>
-              {countdownValue === null
-                ? `Waiting for players${waitingDots}`
-                : countdownValue > 0
-                  ? `Starting in ${countdownValue}`
-                  : "Starting now"}
-            </strong>
-            <p>
-              {countdownValue === null
-                ? "The host is getting the arena ready. You’re already in."
-                : "Get ready. The arena is starting."}
-            </p>
-          </div>
+        <div
+          className={`game-lobby__waiting${countdownValue !== null ? " game-lobby__waiting--countdown" : ""}`}
+        >
+          {countdownValue === null ? (
+            <>
+              <motion.div
+                className="game-lobby__waiting-radar"
+                animate={
+                  reduceMotion
+                    ? { opacity: 1 }
+                    : { rotate: [0, 360], scale: [1, 1.04, 1] }
+                }
+                transition={{
+                  rotate: {
+                    duration: 3.2,
+                    repeat: reduceMotion ? 0 : Infinity,
+                    ease: "linear",
+                  },
+                  scale: {
+                    duration: 1.6,
+                    repeat: reduceMotion ? 0 : Infinity,
+                    ease: "easeInOut",
+                  },
+                }}
+                aria-hidden="true"
+              >
+                <span />
+              </motion.div>
+              <div>
+                <strong>Waiting for players{waitingDots}</strong>
+                <p>The host is getting the arena ready. You’re already in.</p>
+              </div>
+            </>
+          ) : (
+            <div className="game-lobby__countdown-stage">
+              <motion.div
+                className="game-lobby__countdown-avatar"
+                animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+                transition={
+                  reduceMotion
+                    ? undefined
+                    : { duration: 1.6, repeat: Infinity, ease: "easeInOut" }
+                }
+              >
+                <Image
+                  src={getAvatarUrl(queryName, avatarStyle)}
+                  alt={`${queryName} avatar`}
+                  width={112}
+                  height={112}
+                  unoptimized
+                  loading="eager"
+                />
+              </motion.div>
+              <div className="game-lobby__countdown-copy">
+                <span>Get ready</span>
+                <strong
+                  key={countdownValue}
+                  className={`game-lobby__countdown-number${reduceMotion ? " game-lobby__countdown-number--static" : ""}`}
+                >
+                  {countdownValue}
+                </strong>
+                <p>The arena is starting.</p>
+              </div>
+            </div>
+          )}
         </div>
-
+        {lobbyLoadError && (
+          <div className="game-lobby__load-error" role="alert">
+            <p>{lobbyLoadError}</p>
+            <button
+              type="button"
+              onClick={() => setLobbyRetryCount((current) => current + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
       </section>
     </main>
   );

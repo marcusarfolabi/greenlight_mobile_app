@@ -37,6 +37,7 @@ export async function validateAccessCode(
   accessCode: string,
   nickname: string,
   avatarStyle: string,
+  signal?: AbortSignal,
 ) {
   const response = await api.post<AccessCodeResult>(
     "/arenas/validate-access-code",
@@ -45,13 +46,15 @@ export async function validateAccessCode(
       player_nickname: nickname,
       avatar_style: avatarStyle,
     },
+    { signal },
   );
   return response.data;
 }
 
-export async function getLobbyInfo(accessCode: string) {
+export async function getLobbyInfo(accessCode: string, signal?: AbortSignal) {
   const response = await api.get<LobbyInfo>(
     `/arenas/lobby/${encodeURIComponent(accessCode)}`,
+    { signal },
   );
   return response.data;
 }
