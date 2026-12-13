@@ -566,14 +566,14 @@ export const hostApi = {
     return data;
   },
   async getWallet(offset = 0, limit = 10) {
-    const { data } = await api.get<WalletSummary>("/organization/wallet", {
+    const { data } = await api.get<WalletSummary>("/organizations/wallet", {
       params: { offset, limit },
     });
     return data;
   },
   async createWalletTopUp(amount: number) {
     const { data } = await api.post<WalletTopUpIntent>(
-      "/organization/wallet/top-up",
+      "/organizations/wallet/top-up",
       { amount },
       { timeout: 60_000 },
     );
@@ -581,7 +581,7 @@ export const hostApi = {
   },
   async confirmWalletTopUp(paymentIntentId: string) {
     const { data } = await api.post<WalletTopUpConfirmation>(
-      "/organization/wallet/confirm-topup",
+      "/organizations/wallet/confirm-topup",
       { payment_intent_id: paymentIntentId },
     );
     return data;
