@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
 import type { ArenaDetail } from "@/app/lib/host-api";
 import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
+import { clearArenaSessionStorage } from "@/app/lib/play";
 
 type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
 
@@ -92,8 +93,19 @@ function QuizContent() {
               time_remaining?: number;
               countdown?: number;
               scoreboard?: QuizScoreboardRow[];
+              player_id?: number;
+              player_name?: string;
             };
           };
+          if (
+            message.type === "player_removed" &&
+            message.payload?.player_name?.toLowerCase() === playerName.toLowerCase()
+          ) {
+            clearArenaSessionStorage();
+            socketRef.current?.close();
+            router.replace("/play");
+            return;
+          }
           if (
             message.type === "game_state_sync" &&
             message.payload?.current_question

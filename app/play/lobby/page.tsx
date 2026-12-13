@@ -246,8 +246,22 @@ function GameLobbyContent() {
               is_active?: boolean;
               game_started?: boolean;
               scoreboard?: unknown[];
+              player_id?: number;
+              player_name?: string;
             };
           };
+          if (
+            message.type === "player_removed" &&
+            (
+              Number(message.payload?.player_id) === Number(getStoredPlayerId()) ||
+              message.payload?.player_name?.toLowerCase() === queryName.toLowerCase()
+            )
+          ) {
+            clearArenaSessionStorage();
+            wsRef.current?.close();
+            router.replace("/play");
+            return;
+          }
           if (message.type === "game_state_sync" && message.payload?.game_started) {
             router.replace(
               `/play/quiz?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,

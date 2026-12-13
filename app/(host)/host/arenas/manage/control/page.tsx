@@ -9,10 +9,11 @@ import {
   SkipForward,
   Trophy,
   Users,
+  Trash2,
 } from "lucide-react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
-import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
+import { buildLobbyWebSocketUrl, leaveLobby } from "@/app/lib/play-api";
 
 type ControlScoreboardRow = {
   player_id: number;
@@ -51,6 +52,7 @@ function ControlContent() {
   const [socketReady, setSocketReady] = useState(false);
   const [allAnswered, setAllAnswered] = useState(false);
   const [scoreboard, setScoreboard] = useState<ControlScoreboardRow[]>([]);
+  const [removingPlayerId, setRemovingPlayerId] = useState<number | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -410,6 +412,40 @@ function ControlContent() {
     }
   };
 
+  const removePlayer = async (playerId: number, playerName: string | null) => {
+    if (
+      !arena?.access_code ||
+      !playerId ||
+      !window.confirm(`Remove ${playerName || "this player"} from the arena?`)
+    ) {
+      return;
+    }
+
+    setRemovingPlayerId(playerId);
+    try {
+      await leaveLobby(String(arena.access_code), playerId);
+      setLobby((current) =>
+        current
+          ? {
+              ...current,
+              players: current.players.filter((player) => player.id !== playerId),
+              total_players: Math.max(
+                0,
+                current.total_players - (current.players.some((player) => player.id === playerId) ? 1 : 0),
+              ),
+            }
+          : current,
+      );
+      setScoreboard((current) =>
+        current.filter((row) => row.player_id !== playerId),
+      );
+    } catch (error) {
+      console.error("Failed to remove player", error);
+    } finally {
+      setRemovingPlayerId(null);
+    }
+  };
+
   const currentQuestion = arena?.questions?.[questionIndex];
   const answeredCount = scoreboard.filter((row) => row.answered).length;
   const totalPlayers = lobby?.total_players ?? scoreboard.length;
@@ -637,6 +673,54 @@ function ControlContent() {
             </section>
 
             <section
+              className="arena-control-participants"
+              aria-label="Arena participants"
+            >
+              <div className="arena-control-leaderboard__heading">
+                <div>
+                  <span>Joined players</span>
+                  <h2>Participants</h2>
+                </div>
+                <Users />
+              </div>
+              {lobby?.players?.length ? (
+                <div className="arena-control-participants__list">
+                  {lobby.players.map((player) => (
+                    <article
+                      className="arena-control-participants__row"
+                      key={player.id ?? player.username}
+                    >
+                      <span className="arena-control-leaderboard__avatar">
+                        {player.username?.trim().slice(0, 1).toUpperCase() || "P"}
+                      </span>
+                      <strong>{player.username || "Player"}</strong>
+                      {player.id && (
+                        <button
+                          type="button"
+                          className="arena-control-leaderboard__remove"
+                          disabled={removingPlayerId === player.id}
+                          onClick={() =>
+                            removePlayer(player.id as number, player.username)
+                          }
+                          aria-label={`Remove ${player.username || "player"}`}
+                          title={`Remove ${player.username || "player"}`}
+                        >
+                          <Trash2 />
+                        </button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="arena-control-leaderboard__empty">
+                  <Users />
+                  <strong>No players joined</strong>
+                  <p>Players who join will appear here.</p>
+                </div>
+              )}
+            </section>
+
+            <section
               className="arena-control-leaderboard"
               aria-label="Live leaderboard"
             >
@@ -669,6 +753,20 @@ function ControlContent() {
                         </small>
                       </div>
                       <b>{row.total_score} pts</b>
+                      {row.player_id > 0 && (
+                        <button
+                          type="button"
+                          className="arena-control-leaderboard__remove"
+                          disabled={removingPlayerId === row.player_id}
+                          onClick={() =>
+                            removePlayer(row.player_id, row.username)
+                          }
+                          aria-label={`Remove ${row.username || "player"}`}
+                          title={`Remove ${row.username || "player"}`}
+                        >
+                          <Trash2 />
+                        </button>
+                      )}
                     </article>
                   ))}
                 </div>
