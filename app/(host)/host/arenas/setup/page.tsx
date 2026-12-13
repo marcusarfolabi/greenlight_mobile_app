@@ -108,6 +108,7 @@ function toQuestionForm(question: ArenaQuestion, id: number): ArenaQuestionForm 
 export default function SetupArenaPage() {
   const router = useRouter();
   const nextQuestionId = useRef(1);
+  const questionsSectionRef = useRef<HTMLElement | null>(null);
   const [arenaName, setArenaName] = useState("");
   const [category, setCategory] = useState("");
   const [isPublic, setIsPublic] = useState(false);
@@ -409,7 +410,20 @@ export default function SetupArenaPage() {
       ]);
       setArenaName(aiSubject.trim());
       setShowAiGenerator(false);
-      toast.success(`Generated ${generatedQuestions.length} questions.`);
+      toast.success(
+        `Added ${generatedQuestions.length} questions below. Review and edit them before creating the arena.`,
+      );
+      window.requestAnimationFrame(() => {
+        const questionsSection = questionsSectionRef.current;
+        if (!questionsSection) return;
+        questionsSection.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "auto"
+            : "smooth",
+          block: "start",
+        });
+        questionsSection.focus({ preventScroll: true });
+      });
     } catch (generationError: unknown) {
       toast.error(
         getErrorMessage(generationError, "Failed to generate questions."),
@@ -693,7 +707,12 @@ export default function SetupArenaPage() {
           />
         </section>
 
-        <section className="mobile-setup__questions">
+        <section
+          ref={questionsSectionRef}
+          className="mobile-setup__questions"
+          tabIndex={-1}
+          aria-label="Build your quiz questions"
+        >
           <div className="mobile-setup__section-heading">
             <div>
               <span>{questions.length} question{questions.length === 1 ? "" : "s"}</span>
@@ -722,6 +741,12 @@ export default function SetupArenaPage() {
             >
               <div className="mobile-setup__question-heading">
                 <strong>Question {questionIndex + 1}</strong>
+                {question.is_ai_generated && (
+                  <span className="mobile-setup__ai-badge">
+                    <Sparkles aria-hidden="true" />
+                    AI generated
+                  </span>
+                )}
                 <button
                   type="button"
                   className="mobile-setup__icon-button mobile-setup__icon-button--danger"

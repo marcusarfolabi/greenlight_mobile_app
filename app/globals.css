@@ -2947,6 +2947,25 @@ body {
   text-transform: uppercase;
 }
 
+.mobile-setup__ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0.25rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+  color: var(--brand-primary);
+  font-size: 0.58rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.mobile-setup__ai-badge svg {
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
 .mobile-setup__fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
