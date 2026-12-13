@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Edit3, History, PersonSitting, Play, Trash2, Trophy, Users } from "lucide-react";
+import { CreditCard, Edit3, History, PersonSitting, Play, Trash2, Trophy, Users } from "lucide-react";
 import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
 import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
 import { ConfirmModal } from "@/app/components/common/ConfirmModal";
@@ -71,6 +71,18 @@ function ManageArenaContent() {
         <Link id="arena-detail-control" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /><span><strong>Control room</strong><small>Manage live rounds</small></span></Link>
         <Link id="arena-detail-edit" href={`/host/arenas/manage/edit?arenaId=${encodeURIComponent(arenaId)}`}><Edit3 /><span><strong>Edit arena</strong><small>Update questions</small></span></Link>
         <Link id="arena-detail-sessions" href={`/host/arenas/manage/sessions?arenaId=${encodeURIComponent(arenaId)}`}><History /><span><strong>Game history</strong><small>Browse past runs</small></span></Link>
+        {arena.payout_details_requested && (
+          <Link
+            id="arena-detail-payout-participants"
+            href={`/host/arenas/manage/payouts?arenaId=${encodeURIComponent(arenaId)}`}
+          >
+            <CreditCard />
+            <span>
+              <strong>Reward participants</strong>
+              <small>View payout details</small>
+            </span>
+          </Link>
+        )}
         <button
           id="arena-detail-clear-history"
           className="host-danger-button"

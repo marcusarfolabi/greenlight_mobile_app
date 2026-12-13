@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Rubik } from "next/font/google";
 import { ThemeProvider } from "./components/theme-provider";
 import { AppChrome } from "./components/app-chrome";
+import { Toaster } from "react-hot-toast";
 import "./globals.css";
 
 const rubik = Rubik({
@@ -79,6 +80,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           disableTransitionOnChange
         >
           <AppChrome>{children}</AppChrome>
+          <Toaster position="top-right" />
         </ThemeProvider>
       </body>
     </html>

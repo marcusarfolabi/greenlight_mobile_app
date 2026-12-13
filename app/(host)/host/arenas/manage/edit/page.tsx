@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import toast from "react-hot-toast";
 import { Save } from "lucide-react";
 import { ArenaInput } from "@/app/components/common/ArenaInput";
 import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
@@ -9,6 +10,7 @@ import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
 
 function EditContent() {
   const arenaId = useSearchParams().get("arenaId") || "";
+  const router = useRouter();
   const [arena, setArena] = useState<ArenaDetail | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -19,7 +21,10 @@ function EditContent() {
       hostApi.getArena(arenaId).then((data) => {
         setArena(data);
         setQuestions(data.questions || []);
-      }).catch(() => setMessage("Could not load this arena."));
+      }).catch(() => {
+        setMessage("Could not load this arena.");
+        toast.error("Could not load this arena.");
+      });
     }
   }, [arenaId]);
 
@@ -35,9 +40,10 @@ function EditContent() {
         is_public: form.get("is_public") === "on",
         questions,
       });
-      setMessage("Arena updated.");
+      toast.success("Arena updated.");
+      router.replace(`/host/arenas/manage?arenaId=${encodeURIComponent(arenaId)}`);
     } catch {
-      setMessage("Could not update this arena.");
+      toast.error("Could not update this arena. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -50,7 +56,6 @@ function EditContent() {
       <ArenaBackButton arenaId={arenaId} />
       <header id="arena-edit-header" className="host-page__header"><div><h1>Edit arena</h1><p>Update arena identity, visibility, and questions.</p></div></header>
       <form id="arena-edit-form" className="host-form" onSubmit={submit}>
-        {message && <p className={message === "Arena updated." ? "host-form__success" : "host-form__error"} role="status">{message}</p>}
         <ArenaInput label="Arena name" name="arena_name" defaultValue={arena.arena_name} required />
         <label className="host-toggle"><input type="checkbox" name="is_public" defaultChecked={arena.is_public} /><span><strong>Public arena</strong><small>Players can discover this arena.</small></span></label>
         <section className="host-section arena-question-editor">

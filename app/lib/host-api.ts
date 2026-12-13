@@ -10,6 +10,7 @@ export type ArenaSummary = {
   ai_tokens_used: number;
   total_questions: number;
   total_players: number;
+  payout_details_requested?: boolean;
   token_info?: {
     completion_rate?: number;
   };
@@ -80,6 +81,25 @@ export type ArenaSessionPlayer = {
 
 export type ArenaSessionDetail = ArenaSessionSummary & {
   participants: ArenaSessionPlayer[];
+};
+
+export type ArenaPayoutParticipant = {
+  session_id: string;
+  session_created_at: string;
+  player_id: number;
+  username: string;
+  avatar: string | null;
+  rank: number;
+  total_score: number;
+  payout_details: {
+    account_holder_name: string;
+    email: string;
+    phone_number: string | null;
+    bank_code: string | null;
+    account_number: string | null;
+    routing_number: string | null;
+    payout_method: string;
+  } | null;
 };
 
 export type ArenaLobby = {
@@ -215,6 +235,12 @@ export const hostApi = {
     );
     return data;
   },
+  async getArenaPayoutParticipants(arenaId: string) {
+    const { data } = await api.get<ArenaPayoutParticipant[]>(
+      `/arenas/${arenaId}/payout-participants`,
+    );
+    return data;
+  },
   async getArenaLobby(accessCode: number) {
     const { data } = await api.get<ArenaLobby>(
       `/arenas/lobby/${encodeURIComponent(accessCode)}`,
@@ -239,6 +265,9 @@ export const hostApi = {
       params: { offset, limit, search: search || undefined },
     });
     return data;
+  },
+  async deletePlayer(playerId: number) {
+    await api.delete(`/arenas/organization/players/${playerId}`);
   },
   async getProfile() {
     const { data } = await api.get<Record<string, unknown>>("/users/me");
