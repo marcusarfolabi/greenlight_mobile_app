@@ -117,6 +117,17 @@ export async function validateAccessCode(
   return response.data;
 }
 
+export async function getArenaAccessCodeVisibility(
+  accessCode: string,
+  signal?: AbortSignal,
+) {
+  const response = await api.get<{ is_public: boolean }>(
+    `/arenas/access-code/${encodeURIComponent(accessCode)}/visibility`,
+    { signal },
+  );
+  return response.data;
+}
+
 export async function saveGuestPlayerBankingDetails(
   playerId: number | string,
   guestPlayerToken: string,

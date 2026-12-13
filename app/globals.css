@@ -3587,36 +3587,30 @@ body {
 }
 
 .play-entry__solo-option {
-  display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.65rem;
   padding: 0.75rem;
   border: 1px solid var(--border-medium);
   border-radius: 0.8rem;
   background: color-mix(in srgb, var(--brand-primary) 5%, var(--background));
   text-align: left;
-  cursor: pointer;
 }
 
-.play-entry__solo-option input {
-  width: 1rem;
-  height: 1rem;
-  margin-top: 0.15rem;
-  accent-color: var(--brand-primary);
+.play-entry__solo-option > div:first-child {
+  flex: 1;
 }
 
-.play-entry__solo-option span {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.play-entry__solo-option strong {
+.play-entry__solo-option > div:first-child label {
   font-size: 0.72rem;
 }
 
-.play-entry__solo-option small {
-  color: var(--muted-foreground);
+.play-entry__solo-option > div:first-child span {
   font-size: 0.62rem;
+}
+
+.play-entry__solo-option input:focus-visible + div {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
 }
 
 .solo-quiz {

@@ -11,7 +11,11 @@ import {
   getDeterministicAvatarIndex,
 } from "../lib/game-avatar";
 import { clearArenaSessionStorage } from "../lib/play";
-import { validateAccessCode } from "../lib/play-api";
+import {
+  getArenaAccessCodeVisibility,
+  validateAccessCode,
+} from "../lib/play-api";
+import { ArenaInputCheck } from "../components/common/ArenaInputCheck";
 
 const NICKNAME_THEMES = [
   ["Mighty", "Golden", "Turbo", "Legendary"],
@@ -62,6 +66,8 @@ function PlayEntryContent() {
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState("");
   const [soloPlay, setSoloPlay] = useState(false);
+  const [arenaIsPublic, setArenaIsPublic] = useState<boolean | null>(null);
+  const [visibilityCheckFailed, setVisibilityCheckFailed] = useState(false);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const step = pin.length === 4 ? "nickname" : "pin";
@@ -72,6 +78,21 @@ function PlayEntryContent() {
     clearArenaSessionStorage();
   }, []);
 
+  useEffect(() => {
+    if (!/^\d{4}$/.test(pin)) return;
+
+    const controller = new AbortController();
+    getArenaAccessCodeVisibility(pin, controller.signal)
+      .then(({ is_public }) => setArenaIsPublic(is_public))
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return;
+        console.error("Could not check arena visibility", caught);
+        setVisibilityCheckFailed(true);
+      });
+
+    return () => controller.abort();
+  }, [pin]);
+
   const updatePin = (index: number, value: string) => {
     const digits = pin.split("");
     while (digits.length < 4) digits.push("");
@@ -80,6 +101,9 @@ function PlayEntryContent() {
     const nextPin = digits.join("").replace(/\s/g, "").slice(0, 4);
     setPin(nextPin);
     setError("");
+    setSoloPlay(false);
+    setArenaIsPublic(null);
+    setVisibilityCheckFailed(false);
 
     if (digit && index < 3) {
       inputRefs.current[index + 1]?.focus();
@@ -94,6 +118,9 @@ function PlayEntryContent() {
       .slice(0, 4);
     if (digits) {
       setPin(digits);
+      setSoloPlay(false);
+      setArenaIsPublic(null);
+      setVisibilityCheckFailed(false);
       inputRefs.current[Math.min(digits.length - 1, 3)]?.focus();
     }
   };
@@ -294,17 +321,22 @@ function PlayEntryContent() {
                 </button>
               </div>
 
-              <label className="play-entry__solo-option">
-                <input
-                  type="checkbox"
+              {arenaIsPublic && (
+                <ArenaInputCheck
+                  id="solo-play"
                   checked={soloPlay}
-                  onChange={(event) => setSoloPlay(event.target.checked)}
+                  onChange={setSoloPlay}
+                  label="Play solo"
+                  description="You control when to continue."
+                  className="play-entry__solo-option"
                 />
-                <span>
-                  <strong>Play solo</strong>
-                  <small>For public arenas. You control when to continue.</small>
-                </span>
-              </label>
+              )}
+              {visibilityCheckFailed && (
+                <p className="play-entry__error" role="status">
+                  Solo availability could not be checked. You can still join a
+                  hosted game.
+                </p>
+              )}
 
               {error && <p className="play-entry__error" role="alert">{error}</p>}
 
@@ -328,6 +360,9 @@ function PlayEntryContent() {
                   setPin("");
                   setNickname("");
                   setError("");
+                  setSoloPlay(false);
+                  setArenaIsPublic(null);
+                  setVisibilityCheckFailed(false);
                   clearArenaSessionStorage();
                 }}
               >
