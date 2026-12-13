@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Edit3, Play, Trash2, Trophy, Users } from "lucide-react";
 import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
 import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
+import { ConfirmModal } from "@/app/components/common/ConfirmModal";
 
 function ManageArenaContent() {
   const searchParams = useSearchParams();
@@ -15,6 +16,7 @@ function ManageArenaContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!arenaId) return;
@@ -29,11 +31,11 @@ function ManageArenaContent() {
   if (error || !arena) return <main className="host-page"><article className="host-empty"><h2>Arena unavailable</h2><p>{error || "This arena could not be found."}</p></article></main>;
 
   const deleteArena = async () => {
-    if (!window.confirm(`Delete ${arena.arena_name}?`)) return;
     setDeleting(true);
     try {
       await hostApi.deleteArena(arenaId);
       router.replace("/host/arenas");
+      setDeleteConfirmOpen(false);
     } catch {
       setError("Could not delete this arena.");
     } finally {
@@ -46,7 +48,7 @@ function ManageArenaContent() {
       <header id="arena-detail-header" className="host-page__header">
         <div><h1>{arena.arena_name}</h1><p>{arena.is_public ? "Public" : "Private"} live quiz session · #{arena.access_code}</p></div>
         <Link className="host-primary-button" href={`/host/arenas/manage/start?arenaId=${encodeURIComponent(arenaId)}`}><Play /> Start</Link>
-        <button className="host-danger-button" type="button" onClick={deleteArena} disabled={deleting}><Trash2 /> {deleting ? "Deleting..." : "Delete"}</button>
+        <button className="host-danger-button" type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={deleting}><Trash2 /> {deleting ? "Deleting..." : "Delete"}</button>
       </header>
       <section id="arena-detail-actions" className="host-action-grid">
         <Link id="arena-detail-control" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /><span><strong>Control room</strong><small>Manage live rounds</small></span></Link>
@@ -71,6 +73,15 @@ function ManageArenaContent() {
           <article className="host-empty host-empty--compact"><p>No questions are currently in this arena.</p></article>
         )}
       </section>
+      <ConfirmModal
+        open={deleteConfirmOpen}
+        title="Delete arena?"
+        description={`"${arena.arena_name}" and its live session data will be permanently deleted.`}
+        confirmLabel="Delete arena"
+        loading={deleting}
+        onConfirm={deleteArena}
+        onCancel={() => setDeleteConfirmOpen(false)}
+      />
     </main>
   );
 }

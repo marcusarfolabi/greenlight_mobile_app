@@ -14,6 +14,7 @@ import {
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
 import { buildLobbyWebSocketUrl, leaveLobby } from "@/app/lib/play-api";
+import { ConfirmModal } from "@/app/components/common/ConfirmModal";
 
 type ControlScoreboardRow = {
   player_id: number;
@@ -53,6 +54,10 @@ function ControlContent() {
   const [allAnswered, setAllAnswered] = useState(false);
   const [scoreboard, setScoreboard] = useState<ControlScoreboardRow[]>([]);
   const [removingPlayerId, setRemovingPlayerId] = useState<number | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{
+    playerId: number;
+    playerName: string | null;
+  } | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -412,15 +417,14 @@ function ControlContent() {
     }
   };
 
-  const removePlayer = async (playerId: number, playerName: string | null) => {
-    if (
-      !arena?.access_code ||
-      !playerId ||
-      !window.confirm(`Remove ${playerName || "this player"} from the arena?`)
-    ) {
-      return;
-    }
+  const requestRemovePlayer = (playerId: number, playerName: string | null) => {
+    if (!arena?.access_code || !playerId) return;
+    setRemoveTarget({ playerId, playerName });
+  };
 
+  const confirmRemovePlayer = async () => {
+    if (!arena?.access_code || !removeTarget) return;
+    const { playerId } = removeTarget;
     setRemovingPlayerId(playerId);
     try {
       await leaveLobby(String(arena.access_code), playerId);
@@ -428,10 +432,15 @@ function ControlContent() {
         current
           ? {
               ...current,
-              players: current.players.filter((player) => player.id !== playerId),
+              players: current.players.filter(
+                (player) => player.id !== playerId,
+              ),
               total_players: Math.max(
                 0,
-                current.total_players - (current.players.some((player) => player.id === playerId) ? 1 : 0),
+                current.total_players -
+                  (current.players.some((player) => player.id === playerId)
+                    ? 1
+                    : 0),
               ),
             }
           : current,
@@ -443,6 +452,7 @@ function ControlContent() {
       console.error("Failed to remove player", error);
     } finally {
       setRemovingPlayerId(null);
+      setRemoveTarget(null);
     }
   };
 
@@ -691,7 +701,8 @@ function ControlContent() {
                       key={player.id ?? player.username}
                     >
                       <span className="arena-control-leaderboard__avatar">
-                        {player.username?.trim().slice(0, 1).toUpperCase() || "P"}
+                        {player.username?.trim().slice(0, 1).toUpperCase() ||
+                          "P"}
                       </span>
                       <strong>{player.username || "Player"}</strong>
                       {player.id && (
@@ -700,7 +711,10 @@ function ControlContent() {
                           className="arena-control-leaderboard__remove"
                           disabled={removingPlayerId === player.id}
                           onClick={() =>
-                            removePlayer(player.id as number, player.username)
+                            requestRemovePlayer(
+                              player.id as number,
+                              player.username,
+                            )
                           }
                           aria-label={`Remove ${player.username || "player"}`}
                           title={`Remove ${player.username || "player"}`}
@@ -759,7 +773,7 @@ function ControlContent() {
                           className="arena-control-leaderboard__remove"
                           disabled={removingPlayerId === row.player_id}
                           onClick={() =>
-                            removePlayer(row.player_id, row.username)
+                            requestRemovePlayer(row.player_id, row.username)
                           }
                           aria-label={`Remove ${row.username || "player"}`}
                           title={`Remove ${row.username || "player"}`}
@@ -781,6 +795,21 @@ function ControlContent() {
           </aside>
         </div>
       )}
+      <ConfirmModal
+        open={removeTarget !== null}
+        title="Remove player?"
+        description={
+          removeTarget
+            ? `${removeTarget.playerName || "This player"} will be removed from the arena and cannot continue playing.`
+            : ""
+        }
+        confirmLabel="Remove player"
+        loading={removingPlayerId !== null}
+        onConfirm={confirmRemovePlayer}
+        onCancel={() => {
+          if (!removingPlayerId) setRemoveTarget(null);
+        }}
+      />
     </main>
   );
 }

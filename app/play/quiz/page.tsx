@@ -159,10 +159,10 @@ function QuizContent() {
             }
           }
           if (message.type === "hide_question") {
-            setArena((current) =>
-              current ? { ...current, questions: [] } : current,
-            );
+            setArena(null);
+            setCountdown(null);
             setSelectedAnswer(null);
+            setScoreboardVisible(false);
             setTimeRemaining(0);
           }
           if (message.type === "countdown") {
@@ -289,12 +289,19 @@ function QuizContent() {
       waitingMusicRef.current.loop = true;
     }
     waitingMusicRef.current.volume = 0.08;
-    waitingMusicRef.current.currentTime =
-      waitingMusicRef.current.currentTime || 0;
     void waitingMusicRef.current.play().catch(() => undefined);
+
+    const resumeWaitingMusic = () => {
+      if (waitingMusicRef.current && !waitingMusicRef.current.paused) return;
+      void waitingMusicRef.current?.play().catch(() => undefined);
+    };
+    document.addEventListener("pointerdown", resumeWaitingMusic);
+    document.addEventListener("keydown", resumeWaitingMusic);
 
     return () => {
       waitingMusicRef.current?.pause();
+      document.removeEventListener("pointerdown", resumeWaitingMusic);
+      document.removeEventListener("keydown", resumeWaitingMusic);
     };
   }, [countdown, question, scoreboardVisible, soundMuted]);
 
