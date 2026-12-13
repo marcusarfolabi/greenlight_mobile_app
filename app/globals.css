@@ -2602,6 +2602,23 @@ body {
   gap: 0.5rem;
 }
 
+.host-player-pagination {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  text-align: center;
+}
+
+.host-player-pagination span {
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+}
+
+.host-player-pagination button {
+  width: 100%;
+}
+
 .host-player-row {
   display: grid;
   grid-template-columns: 2.25rem minmax(0, 1fr) auto;
@@ -5184,6 +5201,11 @@ body {
 
   .host-toolbar label {
     grid-column: 1;
+  }
+
+  .host-player-pagination button {
+    width: auto;
+    min-width: 12rem;
   }
 }
 

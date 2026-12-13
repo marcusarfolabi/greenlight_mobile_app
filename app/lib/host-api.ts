@@ -359,7 +359,7 @@ export const hostApi = {
     });
     return data;
   },
-  async listPlayers(offset = 0, limit = 100, search = "") {
+  async listPlayers(offset = 0, limit = 10, search = "") {
     const { data } = await api.get<HostPlayer[]>("/arenas/organization/players", {
       params: { offset, limit, search: search || undefined },
     });
