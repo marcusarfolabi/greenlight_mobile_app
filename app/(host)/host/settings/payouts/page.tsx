@@ -285,16 +285,7 @@ export default function PayoutSettingsPage() {
                     <Save />
                     {savingPositions ? "Saving..." : "Save positions"}
                   </button>
-                  {payoutConfig.uses_arena_positions && (
-                    <button
-                      className="arena-payout-position-reset"
-                      type="button"
-                      onClick={useOrganizationDefaults}
-                      disabled={savingPositions}
-                    >
-                      Use organization rules
-                    </button>
-                  )}
+
                   <span role="status">
                     {payoutConfig.payout_details_requested
                       ? "Players will be asked for payout details."
