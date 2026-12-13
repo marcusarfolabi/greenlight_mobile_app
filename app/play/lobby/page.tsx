@@ -13,9 +13,11 @@ import {
 import { clearArenaSessionStorage } from "../../lib/play";
 import {
   buildLobbyWebSocketUrl,
+  getLobbyReconnectDelay,
   getLobbyInfo,
   leaveLobby,
   leaveLobbyBeacon,
+  startLobbyHeartbeat,
   type LobbyPlayer,
   validateAccessCode,
 } from "../../lib/play-api";
@@ -67,6 +69,7 @@ function GameLobbyContent() {
   const [countdownValue, setCountdownValue] = useState<number | null>(null);
   const [lobbyLoadError, setLobbyLoadError] = useState("");
   const [lobbyRetryCount, setLobbyRetryCount] = useState(0);
+  const [socketReady, setSocketReady] = useState(false);
   const [joinUrl, setJoinUrl] = useState(
     `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`,
   );
@@ -75,6 +78,8 @@ function GameLobbyContent() {
   const playerIdRef = useRef<string | null>(null);
   const previousPlayerCountRef = useRef(0);
   const joinSoundRef = useRef<HTMLAudioElement | null>(null);
+  const stopHeartbeatRef = useRef<(() => void) | null>(null);
+  const reconnectAttemptsRef = useRef(0);
   const volumeRef = useRef(volume);
 
   useEffect(() => {
@@ -231,10 +236,25 @@ function GameLobbyContent() {
 
     const connect = () => {
       if (!mounted || document.hidden) return;
+      if (
+        wsRef.current?.readyState === WebSocket.OPEN ||
+        wsRef.current?.readyState === WebSocket.CONNECTING
+      ) {
+        return;
+      }
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       const socket = new WebSocket(buildLobbyWebSocketUrl(pin));
       wsRef.current = socket;
+      let stopHeartbeat: (() => void) | null = null;
 
       socket.onopen = () => {
+        reconnectAttemptsRef.current = 0;
+        if (wsRef.current === socket) setSocketReady(true);
+        stopHeartbeat = startLobbyHeartbeat(socket);
+        if (wsRef.current === socket) stopHeartbeatRef.current = stopHeartbeat;
         const savedStyle = localStorage.getItem(
           `player_avatar_style_${queryName}`,
         );
@@ -320,8 +340,19 @@ function GameLobbyContent() {
       };
 
       socket.onclose = () => {
-        if (mounted) {
-          reconnectTimer = setTimeout(connect, 2000);
+        stopHeartbeat?.();
+        stopHeartbeat = null;
+        if (wsRef.current === socket) {
+          setSocketReady(false);
+          stopHeartbeatRef.current = null;
+        }
+        if (mounted && !reconnectTimer) {
+          const delay = getLobbyReconnectDelay(reconnectAttemptsRef.current);
+          reconnectAttemptsRef.current += 1;
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            connect();
+          }, delay);
         }
       };
     };
@@ -329,13 +360,15 @@ function GameLobbyContent() {
     void loadLobby();
     connect();
     const handleVisibility = () => {
-      if (!document.hidden && wsRef.current?.readyState !== WebSocket.OPEN) connect();
+      if (!document.hidden) connect();
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       mounted = false;
       requestController.abort();
+      stopHeartbeatRef.current?.();
+      stopHeartbeatRef.current = null;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       wsRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
@@ -442,6 +475,8 @@ function GameLobbyContent() {
       <GuestArenaHeader
         accessCode={pin}
         joinUrl={joinUrl}
+        status={socketReady ? "Connected" : "Reconnecting"}
+        connected={socketReady}
         soundEnabled={audioEnabled}
         soundLabel="lobby sound"
         logoutLabel="Log out of lobby"
@@ -452,6 +487,17 @@ function GameLobbyContent() {
         volumeLabel="Lobby sound volume"
         onVolumeChange={setVolume}
       />
+      {!socketReady && (
+        <div className="game-lobby__connection-retry" role="status">
+          <span>Connection lost. We’ll keep trying to reconnect.</span>
+          <button
+            type="button"
+            onClick={() => setLobbyRetryCount((current) => current + 1)}
+          >
+            Retry now
+          </button>
+        </div>
+      )}
 
       <section className="game-lobby__players" aria-labelledby="lobby-title">
         <div className="game-lobby__title">

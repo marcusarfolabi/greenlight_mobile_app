@@ -13,7 +13,12 @@ import {
 } from "lucide-react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
-import { buildLobbyWebSocketUrl, leaveLobby } from "@/app/lib/play-api";
+import {
+  buildLobbyWebSocketUrl,
+  getLobbyReconnectDelay,
+  leaveLobby,
+  startLobbyHeartbeat,
+} from "@/app/lib/play-api";
 import { ConfirmModal } from "@/app/components/common/ConfirmModal";
 
 type ControlScoreboardRow = {
@@ -51,6 +56,7 @@ function ControlContent() {
   const [showingQuestion, setShowingQuestion] = useState(false);
   const [questionTimeRemaining, setQuestionTimeRemaining] = useState(0);
   const [socketReady, setSocketReady] = useState(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [allAnswered, setAllAnswered] = useState(false);
   const [scoreboard, setScoreboard] = useState<ControlScoreboardRow[]>([]);
   const [removingPlayerId, setRemovingPlayerId] = useState<number | null>(null);
@@ -60,6 +66,8 @@ function ControlContent() {
   } | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopHeartbeatRef = useRef<(() => void) | null>(null);
+  const reconnectAttemptsRef = useRef(0);
   useEffect(() => {
     if (!arenaId) return;
     Promise.all([
@@ -120,6 +128,7 @@ function ControlContent() {
 
   useEffect(() => {
     if (!arena?.access_code) return;
+    reconnectAttemptsRef.current = 0;
     let mounted = true;
     const refreshLobby = () => {
       hostApi
@@ -129,14 +138,42 @@ function ControlContent() {
     };
     const connect = () => {
       if (!mounted || document.hidden) return;
+      if (
+        socketRef.current?.readyState === WebSocket.OPEN ||
+        socketRef.current?.readyState === WebSocket.CONNECTING
+      ) {
+        return;
+      }
+      if (reconnectRef.current) {
+        clearTimeout(reconnectRef.current);
+        reconnectRef.current = null;
+      }
       const socket = new WebSocket(
         buildLobbyWebSocketUrl(String(arena.access_code)),
       );
       socketRef.current = socket;
-      socket.onopen = () => setSocketReady(true);
+      let stopHeartbeat: (() => void) | null = null;
+      socket.onopen = () => {
+        reconnectAttemptsRef.current = 0;
+        if (socketRef.current === socket) setSocketReady(true);
+        stopHeartbeat = startLobbyHeartbeat(socket);
+        if (socketRef.current === socket) stopHeartbeatRef.current = stopHeartbeat;
+      };
       socket.onclose = () => {
-        setSocketReady(false);
-        if (mounted) reconnectRef.current = setTimeout(connect, 1500);
+        stopHeartbeat?.();
+        stopHeartbeat = null;
+        if (socketRef.current === socket) {
+          setSocketReady(false);
+          stopHeartbeatRef.current = null;
+        }
+        if (mounted && !reconnectRef.current) {
+          const delay = getLobbyReconnectDelay(reconnectAttemptsRef.current);
+          reconnectAttemptsRef.current += 1;
+          reconnectRef.current = setTimeout(() => {
+            reconnectRef.current = null;
+            connect();
+          }, delay);
+        }
       };
       socket.onmessage = (event) => {
         try {
@@ -304,18 +341,20 @@ function ControlContent() {
     const handleVisibility = () => {
       if (!document.hidden) {
         refreshLobby();
-        if (socketRef.current?.readyState !== WebSocket.OPEN) connect();
+        connect();
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       mounted = false;
+      stopHeartbeatRef.current?.();
+      stopHeartbeatRef.current = null;
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
       socketRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [arena]);
+  }, [arena, reconnectAttempt]);
 
   const broadcastQuestion = (index: number) => {
     const question = arena?.questions?.[index];
@@ -479,6 +518,15 @@ function ControlContent() {
           <span className={socketReady ? "arena-control-status__live" : ""}>
             {socketReady ? "Live" : "Reconnecting"}
           </span>
+          {!socketReady && (
+            <button
+              type="button"
+              className="host-primary-button"
+              onClick={() => setReconnectAttempt((attempt) => attempt + 1)}
+            >
+              Retry connection
+            </button>
+          )}
           <span>
             <Users /> {totalPlayers} players
           </span>

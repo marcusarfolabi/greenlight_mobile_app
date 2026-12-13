@@ -4,7 +4,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Play, Share2, Users } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
-import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
+import {
+  buildLobbyWebSocketUrl,
+  getLobbyReconnectDelay,
+  startLobbyHeartbeat,
+} from "@/app/lib/play-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
 import { ArenaSelect } from "@/app/components/common/ArenaSelect";
 
@@ -15,8 +19,12 @@ function StartContent() {
   const [lobby, setLobby] = useState<ArenaLobby | null>(null);
   const [joinUrl, setJoinUrl] = useState("");
   const [countdownSeconds, setCountdownSeconds] = useState(30);
+  const [socketReady, setSocketReady] = useState(false);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopHeartbeatRef = useRef<(() => void) | null>(null);
+  const reconnectAttemptsRef = useRef(0);
   useEffect(() => {
     if (!arenaId) return;
     hostApi.getArena(arenaId).then((data) => {
@@ -26,6 +34,7 @@ function StartContent() {
   }, [arenaId]);
   useEffect(() => {
     if (!arena?.access_code) return;
+    reconnectAttemptsRef.current = 0;
     const url =
       typeof window !== "undefined"
         ? `${window.location.origin}/play?access_code=${encodeURIComponent(arena.access_code)}`
@@ -35,8 +44,25 @@ function StartContent() {
     let mounted = true;
     const connect = () => {
       if (!mounted || document.hidden) return;
+      if (
+        socketRef.current?.readyState === WebSocket.OPEN ||
+        socketRef.current?.readyState === WebSocket.CONNECTING
+      ) {
+        return;
+      }
+      if (reconnectRef.current) {
+        clearTimeout(reconnectRef.current);
+        reconnectRef.current = null;
+      }
       const socket = new WebSocket(buildLobbyWebSocketUrl(String(arena.access_code)));
       socketRef.current = socket;
+      let stopHeartbeat: (() => void) | null = null;
+      socket.onopen = () => {
+        reconnectAttemptsRef.current = 0;
+        if (socketRef.current === socket) setSocketReady(true);
+        stopHeartbeat = startLobbyHeartbeat(socket);
+        if (socketRef.current === socket) stopHeartbeatRef.current = stopHeartbeat;
+      };
       socket.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data) as {
@@ -58,8 +84,19 @@ function StartContent() {
         }
       };
       socket.onclose = () => {
-        if (mounted) {
-          reconnectRef.current = setTimeout(connect, 2000);
+        stopHeartbeat?.();
+        stopHeartbeat = null;
+        if (socketRef.current === socket) {
+          setSocketReady(false);
+          stopHeartbeatRef.current = null;
+        }
+        if (mounted && !reconnectRef.current) {
+          const delay = getLobbyReconnectDelay(reconnectAttemptsRef.current);
+          reconnectAttemptsRef.current += 1;
+          reconnectRef.current = setTimeout(() => {
+            reconnectRef.current = null;
+            connect();
+          }, delay);
         }
       };
     };
@@ -67,7 +104,7 @@ function StartContent() {
     connect();
     const handleVisibility = () => {
       if (!document.hidden) {
-        if (socketRef.current?.readyState !== WebSocket.OPEN) connect();
+        connect();
         hostApi.getArenaLobby(arena.access_code!).then(setLobby).catch(() => undefined);
       }
     };
@@ -75,11 +112,13 @@ function StartContent() {
 
     return () => {
       mounted = false;
+      stopHeartbeatRef.current?.();
+      stopHeartbeatRef.current = null;
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
       socketRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [arena]);
+  }, [arena, reconnectAttempt]);
   const startCountdown = async () => {
     try {
       await hostApi.startArenaCountdown(arenaId, countdownSeconds);
@@ -142,6 +181,18 @@ function StartContent() {
       <header id="arena-start-header" className="host-page__header">
         <div><h1>{arena?.arena_name || "Start arena"}</h1><p>Open the lobby and wait for participants.</p></div>
       </header>
+      {!socketReady && arena && (
+        <div className="arena-lobby-connection-retry" role="status">
+          <span>Lobby connection lost. We’ll keep trying.</span>
+          <button
+            type="button"
+            className="host-primary-button"
+            onClick={() => setReconnectAttempt((attempt) => attempt + 1)}
+          >
+            Retry connection
+          </button>
+        </div>
+      )}
 
       <section id="arena-start-lobby" className="arena-lobby-grid">
         <article className="arena-lobby-qr">

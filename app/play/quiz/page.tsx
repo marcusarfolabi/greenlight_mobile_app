@@ -16,8 +16,10 @@ import { DICEBEAR_GAMY_STYLES, getAvatarUrl } from "@/app/lib/game-avatar";
 import type { ArenaDetail } from "@/app/lib/host-api";
 import {
   buildLobbyWebSocketUrl,
+  getLobbyReconnectDelay,
   leaveLobby,
   leaveLobbyBeacon,
+  startLobbyHeartbeat,
 } from "@/app/lib/play-api";
 import { clearArenaSessionStorage } from "@/app/lib/play";
 
@@ -64,7 +66,10 @@ function QuizContent() {
   const [volume, setVolume] = useState(100);
   const [leavingArena, setLeavingArena] = useState(false);
   const [leaveError, setLeaveError] = useState("");
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
+  const stopHeartbeatRef = useRef<(() => void) | null>(null);
+  const reconnectAttemptsRef = useRef(0);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
   const scoreboardSoundRef = useRef<HTMLAudioElement | null>(null);
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
@@ -75,7 +80,7 @@ function QuizContent() {
   const previousScoreboardVisibleRef = useRef(false);
   const countdownSoundPlayedRef = useRef(false);
   const revealSoundPlayedRef = useRef(false);
-  const confettiTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const confettiTimeoutRef = useRef<number | null>(null);
   const soundMutedRef = useRef(soundMuted);
   const volumeRef = useRef(volume);
   const reduceMotion = useReducedMotion();
@@ -121,7 +126,7 @@ function QuizContent() {
       void typingAudioContextRef.current?.close();
       typingAudioContextRef.current = null;
       if (confettiTimeoutRef.current) {
-        clearTimeout(confettiTimeoutRef.current);
+        window.clearTimeout(confettiTimeoutRef.current);
         confettiTimeoutRef.current = null;
       }
       answerSoundRef.current?.pause();
@@ -155,14 +160,31 @@ function QuizContent() {
       return;
     }
 
+    reconnectAttemptsRef.current = 0;
     let mounted = true;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     const connect = () => {
       if (!mounted || document.hidden) return;
+      if (
+        socketRef.current?.readyState === WebSocket.OPEN ||
+        socketRef.current?.readyState === WebSocket.CONNECTING
+      ) {
+        return;
+      }
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       const socket = new WebSocket(buildLobbyWebSocketUrl(pin));
       socketRef.current = socket;
+      let stopHeartbeat: (() => void) | null = null;
       socket.onopen = () => {
-        setSocketReady(true);
+        reconnectAttemptsRef.current = 0;
+        if (socketRef.current === socket) setSocketReady(true);
+        stopHeartbeat = startLobbyHeartbeat(socket);
+        if (socketRef.current === socket) {
+          stopHeartbeatRef.current = stopHeartbeat;
+        }
         socket.send(
           JSON.stringify({
             type: "register_player",
@@ -322,24 +344,37 @@ function QuizContent() {
         }
       };
       socket.onclose = () => {
-        setSocketReady(false);
-        if (mounted) reconnectTimer = setTimeout(connect, 2000);
+        stopHeartbeat?.();
+        stopHeartbeat = null;
+        if (socketRef.current === socket) {
+          setSocketReady(false);
+          stopHeartbeatRef.current = null;
+        }
+        if (mounted && !reconnectTimer) {
+          const delay = getLobbyReconnectDelay(reconnectAttemptsRef.current);
+          reconnectAttemptsRef.current += 1;
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            connect();
+          }, delay);
+        }
       };
     };
     connect();
     const handleVisibility = () => {
-      if (!document.hidden && socketRef.current?.readyState !== WebSocket.OPEN)
-        connect();
+      if (!document.hidden) connect();
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       mounted = false;
+      stopHeartbeatRef.current?.();
+      stopHeartbeatRef.current = null;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       socketRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pin, playerName, router]);
+  }, [pin, playerName, router, reconnectAttempt]);
 
   useEffect(() => {
     if (timeRemaining <= 0) return;
@@ -634,6 +669,12 @@ function QuizContent() {
               <strong>Can’t connect to the host</strong>
               <p>Check your connection, or leave and rejoin with the arena code.</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setReconnectAttempt((attempt) => attempt + 1)}
+            >
+              Retry connection
+            </button>
             <button
               type="button"
               onClick={leaveAndRejoin}

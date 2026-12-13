@@ -25,6 +25,46 @@ export interface AccessCodeResult {
   total_players: number;
 }
 
+const LOBBY_HEARTBEAT_INTERVAL_MS = 20_000;
+const LOBBY_HEARTBEAT_TIMEOUT_MS = 65_000;
+
+export function getLobbyReconnectDelay(attempt: number) {
+  return Math.min(2_000 * 2 ** Math.min(attempt, 4), 30_000);
+}
+
+export function startLobbyHeartbeat(socket: WebSocket) {
+  let lastAcknowledgedAt = Date.now();
+  const handleMessage = (event: MessageEvent<string>) => {
+    try {
+      const message = JSON.parse(event.data) as { type?: string };
+      if (message.type === "heartbeat_ack") {
+        lastAcknowledgedAt = Date.now();
+      }
+    } catch {
+      // Other WebSocket messages are handled by the page.
+    }
+  };
+
+  const heartbeatTimer = window.setInterval(() => {
+    if (socket.readyState !== WebSocket.OPEN) return;
+    if (Date.now() - lastAcknowledgedAt >= LOBBY_HEARTBEAT_TIMEOUT_MS) {
+      socket.close(4000, "Heartbeat timed out");
+      return;
+    }
+    try {
+      socket.send(JSON.stringify({ type: "heartbeat" }));
+    } catch {
+      socket.close(4000, "Heartbeat send failed");
+    }
+  }, LOBBY_HEARTBEAT_INTERVAL_MS);
+
+  socket.addEventListener("message", handleMessage);
+  return () => {
+    window.clearInterval(heartbeatTimer);
+    socket.removeEventListener("message", handleMessage);
+  };
+}
+
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8002/v1",
   timeout: 15000,

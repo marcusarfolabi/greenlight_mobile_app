@@ -3298,6 +3298,36 @@ body {
   color: var(--brand-primary);
 }
 
+.arena-control-header__status .host-primary-button {
+  min-height: 2rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.6rem;
+}
+
+.arena-lobby-connection-retry,
+.game-lobby__connection-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--brand-primary) 35%, var(--border-medium));
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--brand-primary) 7%, var(--background));
+  padding: 0.7rem 0.85rem;
+  color: var(--foreground);
+  font-size: 0.7rem;
+}
+
+.arena-lobby-connection-retry .host-primary-button,
+.game-lobby__connection-retry button {
+  min-height: 2.25rem;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.62rem;
+}
+
 .arena-control-layout--kahoot {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -6834,7 +6864,7 @@ a:focus-visible {
 
 .game-quiz__reconnect {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.65rem 1rem;
   max-width: 40rem;
@@ -7364,6 +7394,12 @@ a:focus-visible {
 
   .game-quiz__reconnect button {
     width: 100%;
+  }
+
+  .arena-lobby-connection-retry,
+  .game-lobby__connection-retry {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .game-quiz__question {
