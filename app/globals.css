@@ -2051,6 +2051,26 @@ body {
   margin-bottom: 1.25rem;
 }
 
+.host-stats--scrollable {
+  grid-auto-columns: min(76vw, 15rem);
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 0.1rem 0.1rem 0.75rem;
+  scroll-snap-type: inline mandatory;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.host-stats--scrollable::-webkit-scrollbar {
+  display: none;
+}
+
+.host-stats--scrollable .host-stat {
+  scroll-snap-align: start;
+}
+
 .host-stat {
   min-height: 5.25rem;
   display: flex;
@@ -5912,6 +5932,14 @@ body {
   .host-stats,
   .host-stats--four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .host-stats--scrollable {
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+    overflow-x: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
   }
 
   .host-card-grid,

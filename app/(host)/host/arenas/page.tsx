@@ -20,7 +20,7 @@ export default function ArenasPage() {
   return (
     <main id="host-arenas" className="host-page">
       <header id="host-arenas-header" className="host-page__header"><div><span className="host-eyebrow">Arena management</span><h1>Arenas</h1><p>Manage live and draft sessions.</p></div><Link className="host-primary-button" href="/host/arenas/setup"><Plus /> Setup new</Link></header>
-      <section id="host-arenas-stats" className="host-stats host-stats--four">
+      <section id="host-arenas-stats" className="host-stats host-stats--four host-stats--scrollable">
         <article className="host-stat"><span className="host-stat__icon host-stat__icon--blue"><Users /></span><div><span>Players</span><strong>{loading ? "—" : totalPlayers}</strong></div></article>
         <article className="host-stat"><span className="host-stat__icon host-stat__icon--yellow"><Zap /></span><div><span>Live</span><strong>{loading ? "—" : arenas.filter((arena) => arena.total_players > 0).length}</strong></div></article>
         <article className="host-stat"><span className="host-stat__icon host-stat__icon--pink"><Gamepad2 /></span><div><span>Arenas</span><strong>{loading ? "—" : arenas.length}</strong></div></article>
