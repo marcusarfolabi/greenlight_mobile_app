@@ -1,12 +1,23 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Clock3 } from "lucide-react";
+import { Check, Clock3, Crown, Trophy, Volume2, VolumeX } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import confetti from "canvas-confetti";
 import type { ArenaDetail } from "@/app/lib/host-api";
 import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
 
 type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
+
+type QuizScoreboardRow = {
+  player_id: number;
+  username: string | null;
+  total_score: number;
+  answers_correct?: number;
+  answers_total?: number;
+  rank: number | null;
+};
 
 function QuizContent() {
   const router = useRouter();
@@ -19,7 +30,33 @@ function QuizContent() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
+  const [scoreboardVisible, setScoreboardVisible] = useState(false);
+  const [scoreboard, setScoreboard] = useState<QuizScoreboardRow[]>([]);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [socketReady, setSocketReady] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
+  const answerSoundRef = useRef<HTMLAudioElement | null>(null);
+  const scoreboardSoundRef = useRef<HTMLAudioElement | null>(null);
+  const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
+  const waitingMusicRef = useRef<HTMLAudioElement | null>(null);
+  const previousScoreboardVisibleRef = useRef(false);
+  const countdownSoundPlayedRef = useRef(false);
+  const reduceMotion = useReducedMotion();
+
+  const playSound = useCallback((kind: "answer" | "scoreboard") => {
+    if (soundMuted) return;
+    const ref =
+      kind === "answer" ? answerSoundRef : scoreboardSoundRef;
+    if (!ref.current) {
+      ref.current = new Audio(
+        kind === "answer" ? "/audios/join.mp3" : "/audios/show-game.wav",
+      );
+    }
+    ref.current.currentTime = 0;
+    ref.current.volume = kind === "answer" ? 0.42 : 0.58;
+    void ref.current.play().catch(() => undefined);
+  }, [soundMuted]);
 
   useEffect(() => {
     if (!pin) {
@@ -34,6 +71,7 @@ function QuizContent() {
       const socket = new WebSocket(buildLobbyWebSocketUrl(pin));
       socketRef.current = socket;
       socket.onopen = () => {
+        setSocketReady(true);
         socket.send(JSON.stringify({
           type: "register_player",
           payload: { player_name: playerName },
@@ -48,6 +86,8 @@ function QuizContent() {
               current_question?: QuizQuestion;
               question?: QuizQuestion;
               time_remaining?: number;
+              countdown?: number;
+              scoreboard?: QuizScoreboardRow[];
             };
           };
           if (message.type === "game_state_sync" && message.payload?.current_question) {
@@ -56,19 +96,45 @@ function QuizContent() {
             setQuestionIndex(index);
             setArena({ questions: [question] });
             setSelectedAnswer(null);
+            setScoreboardVisible(false);
+            countdownSoundPlayedRef.current = false;
             setTimeRemaining(
               Number(message.payload.time_remaining || question.time_limit_seconds),
+            );
+            setCountdown(null);
+          }
+          if (
+            message.type === "game_state_sync" &&
+            Number.isFinite(message.payload?.countdown)
+          ) {
+            setArena(null);
+            setScoreboardVisible(false);
+            setCountdown(Number(message.payload?.countdown));
+          }
+          if (
+            message.type === "game_state_sync" &&
+            !message.payload?.current_question &&
+            message.payload?.scoreboard
+          ) {
+            setArena(null);
+            setCountdown(null);
+            setScoreboardVisible(true);
+            setScoreboard(
+              message.payload.scoreboard
+                .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))
+                .slice(0, 10),
             );
           }
           if (message.type === "question_display") {
             const question = message.payload?.question;
             if (question) {
               setQuestionIndex(message.payload?.question_index || 0);
-              setArena((current) => current
-                ? { ...current, questions: [question] }
-                : current);
+              setArena({ questions: [question] });
               setSelectedAnswer(null);
+              setScoreboardVisible(false);
+              countdownSoundPlayedRef.current = false;
               setTimeRemaining(question.time_limit_seconds);
+              setCountdown(null);
             }
           }
           if (message.type === "hide_question") {
@@ -78,6 +144,30 @@ function QuizContent() {
             setSelectedAnswer(null);
             setTimeRemaining(0);
           }
+          if (message.type === "countdown") {
+            const remaining = Number(message.payload?.countdown);
+            if (Number.isFinite(remaining)) {
+              setArena(null);
+              setScoreboardVisible(false);
+              setCountdown(remaining);
+              if (remaining === 0) setCountdown(null);
+            }
+          }
+          if (message.type === "game_start") {
+            setCountdown(null);
+          }
+          if (
+            message.type === "scoreboard_update" ||
+            message.type === "all_players_answered"
+          ) {
+            setScoreboardVisible(true);
+            setTimeRemaining(0);
+            setScoreboard(
+              (message.payload?.scoreboard || [])
+                .sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))
+                .slice(0, 10),
+            );
+          }
           if (message.type === "arena_concluded") {
             router.replace(`/player/rewards`);
           }
@@ -86,6 +176,7 @@ function QuizContent() {
         }
       };
       socket.onclose = () => {
+        setSocketReady(false);
         if (mounted) reconnectTimer = setTimeout(connect, 2000);
       };
     };
@@ -105,17 +196,92 @@ function QuizContent() {
 
   useEffect(() => {
     if (timeRemaining <= 0) return;
+    if (timeRemaining === 5 && !countdownSoundPlayedRef.current && !soundMuted) {
+      countdownSoundPlayedRef.current = true;
+      if (!countdownSoundRef.current) {
+        countdownSoundRef.current = new Audio("/audios/countdown.wav");
+        countdownSoundRef.current.volume = 0.6;
+      }
+      countdownSoundRef.current.currentTime = 0;
+      void countdownSoundRef.current.play().catch(() => undefined);
+    }
     const timer = window.setInterval(() => {
-      setTimeRemaining((current) => Math.max(0, current - 1));
+      setTimeRemaining((current) => {
+        const next = Math.max(0, current - 1);
+        if (next === 0) setScoreboardVisible(true);
+        return next;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [timeRemaining]);
+  }, [soundMuted, timeRemaining]);
+
+  useEffect(() => {
+    if (scoreboardVisible && !previousScoreboardVisibleRef.current) {
+      playSound("scoreboard");
+      if (!reduceMotion) {
+        const colors = ["#22c55e", "#38bdf8", "#facc15", "#f97316", "#ec4899"];
+        void confetti({
+          particleCount: 90,
+          spread: 70,
+          origin: { x: 0.5, y: 0.18 },
+          colors,
+          scalar: 0.9,
+        });
+        window.setTimeout(() => {
+          void confetti({
+            particleCount: 45,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0, y: 0.7 },
+            colors,
+          });
+          void confetti({
+            particleCount: 45,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1, y: 0.7 },
+            colors,
+          });
+        }, 180);
+      }
+    }
+    previousScoreboardVisibleRef.current = scoreboardVisible;
+  }, [playSound, reduceMotion, scoreboardVisible]);
 
   const question = arena?.questions?.[questionIndex] || arena?.questions?.[0];
+
+  useEffect(() => {
+    const isWaiting =
+      !question &&
+      !scoreboardVisible;
+
+    if (!isWaiting || soundMuted) {
+      waitingMusicRef.current?.pause();
+      return;
+    }
+
+    if (!waitingMusicRef.current) {
+      waitingMusicRef.current = new Audio("/audios/lobby7.mp3");
+      waitingMusicRef.current.loop = true;
+    }
+    waitingMusicRef.current.volume = 0.08;
+    waitingMusicRef.current.currentTime =
+      waitingMusicRef.current.currentTime || 0;
+    void waitingMusicRef.current.play().catch(() => undefined);
+
+    return () => {
+      waitingMusicRef.current?.pause();
+    };
+  }, [countdown, question, scoreboardVisible, soundMuted]);
 
   const submitAnswer = (optionIndex: number) => {
     if (selectedAnswer !== null || !question) return;
     setSelectedAnswer(optionIndex);
+    playSound("answer");
+    const timeTaken = Math.max(
+      0,
+      question.time_limit_seconds - timeRemaining,
+    );
     if (socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({
         type: "player_answer",
@@ -123,10 +289,7 @@ function QuizContent() {
           question_id: question.id,
           answer_selected: optionIndex,
           is_correct: optionIndex === question.correct_option_index,
-          time_taken: Math.max(
-            0,
-            question.time_limit_seconds - timeRemaining,
-          ),
+          time_taken: timeTaken,
           question_time_limit: question.time_limit_seconds,
           max_points: question.point_value,
         },
@@ -136,35 +299,171 @@ function QuizContent() {
 
   return (
     <main id="game-quiz" className="game-quiz">
-      {!question ? (
-        <div className="game-quiz__waiting">
-          <Clock3 />
-          <h1>Waiting for the first question</h1>
-          <p>{playerName ? `${playerName}, stay ready.` : "Stay ready."}</p>
-        </div>
-      ) : (
-        <article className="game-quiz__card">
-          <header>
-            <span>Question {(questionIndex + 1) || 1}</span>
-            <strong>{timeRemaining}s · {question.point_value} pts</strong>
-          </header>
-          <h1>{question.prompt_text}</h1>
-          <div className="game-quiz__options">
-            {question.options.map((option, index) => (
-              <button
-                type="button"
-                key={`${option}-${index}`}
-                className={selectedAnswer === index ? "game-quiz__option game-quiz__option--selected" : "game-quiz__option"}
-                onClick={() => submitAnswer(index)}
-              >
-                <span>{String.fromCharCode(65 + index)}</span>
-                <strong>{option}</strong>
-                {selectedAnswer === index && <Check />}
-              </button>
-            ))}
+      <div className="game-lobby__backdrop" aria-hidden="true">
+        <span className="game-lobby__orb game-lobby__orb--one" />
+        <span className="game-lobby__orb game-lobby__orb--two" />
+        <span className="game-lobby__grid-light" />
+        <span className="game-lobby__particles">
+          {Array.from({ length: 12 }, (_, index) => (
+            <i key={index} />
+          ))}
+        </span>
+      </div>
+
+      <div className="game-quiz__shell">
+        <div className="game-lobby__header game-quiz__header">
+          <div className="game-lobby__access">
+            <span>Live arena</span>
+            <strong>{pin || "----"}</strong>
+            <p>{playerName || "Arena Player"}</p>
           </div>
-        </article>
-      )}
+          <div className="game-lobby__header-actions">
+            <span
+              className={`game-lobby__status${socketReady ? " game-lobby__status--connected" : ""}`}
+            >
+              {socketReady ? "Connected" : "Reconnecting"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSoundMuted((current) => !current)}
+              aria-label={soundMuted ? "Unmute sounds" : "Mute sounds"}
+              title={soundMuted ? "Unmute sounds" : "Mute sounds"}
+            >
+              {soundMuted ? <VolumeX /> : <Volume2 />}
+            </button>
+          </div>
+        </div>
+
+        {scoreboardVisible ? (
+          <motion.section
+            className="game-quiz__scoreboard"
+            aria-label="Live leaderboard"
+            initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+          >
+            <div className="game-quiz__scoreboard-heading">
+              <Trophy />
+              <div>
+                <span>Round complete</span>
+                <h1>Leaderboard</h1>
+              </div>
+            </div>
+            {scoreboard.length ? (
+              <div className="game-quiz__scoreboard-list">
+                {scoreboard.map((row, index) => {
+                  const isYou =
+                    row.username?.toLowerCase() === playerName.toLowerCase();
+                  return (
+                    <motion.article
+                      key={`${row.player_id}-${row.username}`}
+                      className={`game-quiz__scoreboard-row${isYou ? " game-quiz__scoreboard-row--you" : ""}`}
+                      initial={reduceMotion ? false : { opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: reduceMotion ? 0 : index * 0.06 }}
+                    >
+                      <strong className="game-quiz__rank">
+                        {row.rank ?? index + 1}
+                      </strong>
+                      <span className="game-quiz__avatar">
+                        {row.username?.trim().slice(0, 1).toUpperCase() || "P"}
+                      </span>
+                      <div>
+                        <strong>{row.username || "Player"}</strong>
+                        {isYou && <small><Crown /> You</small>}
+                      </div>
+                      <b>{row.total_score} pts</b>
+                    </motion.article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="game-quiz__scoreboard-empty">
+                <Clock3 />
+                <strong>Calculating scores</strong>
+                <p>The next ranking will appear here shortly.</p>
+              </div>
+            )}
+          </motion.section>
+        ) : !question ? (
+          <div className="game-quiz__waiting">
+            <div className="game-lobby__waiting-radar" aria-hidden="true">
+              <span />
+            </div>
+            {countdown !== null ? (
+              <>
+                <h1>{countdown > 0 ? `Starting in ${countdown}` : "Starting now"}</h1>
+                <p>{playerName ? `${playerName}, get ready.` : "Get ready."}</p>
+              </>
+            ) : (
+              <>
+                <h1>Waiting for the next question</h1>
+                <p>{playerName ? `${playerName}, stay ready.` : "Stay ready."}</p>
+              </>
+            )}
+          </div>
+        ) : (
+          <section className="game-quiz__question" aria-label="Live question">
+            <div className="game-quiz__topline">
+              <span>Question {(questionIndex + 1) || 1}</span>
+              <strong>{question.point_value} pts</strong>
+            </div>
+
+            <div
+              className={`game-quiz__timer${timeRemaining <= 5 ? " game-quiz__timer--urgent" : ""}`}
+              aria-label={`${timeRemaining} seconds remaining`}
+            >
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle className="game-quiz__timer-track" cx="60" cy="60" r="52" />
+                <circle
+                  className="game-quiz__timer-progress"
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  style={{
+                    strokeDashoffset:
+                      326.73 *
+                      (1 - timeRemaining / question.time_limit_seconds),
+                  }}
+                />
+              </svg>
+              <strong>{timeRemaining}</strong>
+              <span>sec</span>
+            </div>
+
+            <h1>{question.prompt_text}</h1>
+
+            {selectedAnswer !== null ? (
+              <motion.div
+                className="game-quiz__answer-lock"
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+              >
+                <Check />
+                <div>
+                  <strong>Answer locked</strong>
+                  <span>{question.options[selectedAnswer]}</span>
+                </div>
+              </motion.div>
+            ) : (
+              <div className="game-quiz__options">
+                {question.options.map((option, index) => (
+                  <motion.button
+                    type="button"
+                    key={`${option}-${index}`}
+                    className={`game-quiz__option game-quiz__option--${index % 4}`}
+                    onClick={() => submitAnswer(index)}
+                    whileTap={reduceMotion ? undefined : { scale: 0.98 }}
+                    disabled={timeRemaining <= 0}
+                  >
+                    <span>{String.fromCharCode(65 + index)}</span>
+                    <strong>{option}</strong>
+                  </motion.button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
     </main>
   );
 }

@@ -96,15 +96,9 @@ function GameLobbyContent() {
 
   useEffect(() => {
     const trackKey = `player_lobby_track_${queryName}`;
-    let trackNumber = Number(localStorage.getItem(trackKey));
-    if (!Number.isInteger(trackNumber) || trackNumber < 1 || trackNumber > 8) {
-      const randomValue = new Uint32Array(1);
-      crypto.getRandomValues(randomValue);
-      trackNumber = (randomValue[0] % 8) + 1;
-      localStorage.setItem(trackKey, String(trackNumber));
-    }
+    localStorage.setItem(trackKey, "7");
 
-    const audio = new Audio(`/audios/lobby${trackNumber}.mp3`);
+    const audio = new Audio("/audios/lobby7.mp3");
     audio.loop = true;
     audio.volume = 0.08;
     audioRef.current = audio;
@@ -246,8 +240,19 @@ function GameLobbyContent() {
         try {
           const message = JSON.parse(event.data) as {
             type?: string;
-            payload?: { players?: LobbyPlayer[] };
+            payload?: {
+              players?: LobbyPlayer[];
+              countdown?: number;
+              is_active?: boolean;
+              game_started?: boolean;
+              scoreboard?: unknown[];
+            };
           };
+          if (message.type === "game_state_sync" && message.payload?.game_started) {
+            router.replace(
+              `/play/quiz?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(queryName)}`,
+            );
+          }
           if (message.type === "lobby_update" && message.payload?.players) {
             const lobbyPlayers = mapPlayers(message.payload.players);
             if (lobbyPlayers.length > previousPlayerCountRef.current) {
