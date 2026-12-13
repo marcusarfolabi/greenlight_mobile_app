@@ -255,13 +255,18 @@ export default function PayoutSettingsPage() {
                 Payout positions could not be loaded for this arena.
               </p>
             ) : payoutConfig ? (
-              <form className="host-form arena-payout-position-form" onSubmit={saveArenaPositions}>
+              <form
+                className="host-form arena-payout-position-form"
+                onSubmit={saveArenaPositions}
+              >
                 <p className="host-form__hint">
                   {payoutConfig.uses_arena_positions
                     ? payoutConfig.positions.length
                       ? "Custom positions are set for this arena."
                       : "Payout detail requests are disabled for this arena."
-                    : "This arena currently follows the organization payout rules."}
+                    : payoutConfig.positions.length
+                      ? "No arena-specific setup exists yet. Organization positions are preselected; save to create custom positions for this arena."
+                      : "No payout positions are configured for this arena yet. Select positions below to create an arena-specific setup."}
                 </p>
                 <div className="arena-payout-position-grid">
                   {positionOptions.map((option) => (
@@ -283,8 +288,13 @@ export default function PayoutSettingsPage() {
                     disabled={savingPositions}
                   >
                     <Save />
-                    {savingPositions ? "Saving..." : "Save positions"}
+                    {savingPositions
+                      ? "Saving..."
+                      : payoutConfig.uses_arena_positions
+                        ? "Save positions"
+                        : "Create arena setup"}
                   </button>
+                 
 
                   <span role="status">
                     {payoutConfig.payout_details_requested
