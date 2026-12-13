@@ -2,11 +2,66 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronRight, Clock3, Trophy, X } from "lucide-react";
+import { Check, ChevronRight, Crown, Trophy, X } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import confetti from "canvas-confetti";
 import {
   getPublicSoloArena,
   type SoloArena,
 } from "@/app/lib/play-api";
+
+function SoloBackdrop() {
+  return (
+    <div className="game-lobby__backdrop" aria-hidden="true">
+      <span className="game-lobby__orb game-lobby__orb--one" />
+      <span className="game-lobby__orb game-lobby__orb--two" />
+      <span className="game-lobby__grid-light" />
+      <span className="game-lobby__particles">
+        {Array.from({ length: 12 }, (_, index) => (
+          <i key={index} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function SoloGameHeader({
+  accessCode,
+  arenaName,
+  playerName,
+  score,
+  onExit,
+}: {
+  accessCode: string;
+  arenaName: string;
+  playerName: string;
+  score: number;
+  onExit: () => void;
+}) {
+  return (
+    <header className="solo-quiz__header">
+      <div className="solo-quiz__identity">
+        <span>Solo challenge · {accessCode}</span>
+        <h1>{arenaName}</h1>
+        <p>Playing as {playerName}</p>
+      </div>
+      <div className="solo-quiz__header-actions">
+        <div className="solo-quiz__score-chip">
+          <Trophy aria-hidden="true" />
+          <strong>{score.toLocaleString()}</strong>
+          <span>pts</span>
+        </div>
+        <button
+          type="button"
+          onClick={onExit}
+          aria-label="Exit solo game"
+        >
+          <X />
+        </button>
+      </div>
+    </header>
+  );
+}
 
 function SoloPlayContent() {
   const router = useRouter();
@@ -25,6 +80,7 @@ function SoloPlayContent() {
   const [correctCount, setCorrectCount] = useState(0);
   const [finished, setFinished] = useState(false);
   const questionStartedAtRef = useRef(0);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!accessCode) {
@@ -84,6 +140,16 @@ function SoloPlayContent() {
     return () => window.clearInterval(timer);
   }, [finished, question, questionIndex, selectedAnswer, timedOut]);
 
+  useEffect(() => {
+    if (!finished || reduceMotion) return;
+    confetti({
+      particleCount: 90,
+      spread: 76,
+      origin: { y: 0.65 },
+      colors: ["#22c55e", "#facc15", "#3b82f6", "#f97316"],
+    });
+  }, [finished, reduceMotion]);
+
   const submitAnswer = (answerIndex: number) => {
     if (!question || selectedAnswer !== null || timedOut) return;
     const elapsedSeconds = Math.min(
@@ -123,138 +189,303 @@ function SoloPlayContent() {
 
   if (!accessCode) {
     return (
-      <main className="solo-quiz">
-        <section className="solo-quiz__card" role="alert">
-          <h1>Solo play unavailable</h1>
-          <p>Enter a public arena code to play solo.</p>
-          <button type="button" onClick={() => router.replace("/play")}>
-            Back to play
-          </button>
-        </section>
+      <main className="game-quiz solo-quiz">
+        <SoloBackdrop />
+        <div className="game-quiz__shell">
+          <section className="solo-quiz__card" role="alert">
+            <h1>Solo play unavailable</h1>
+            <p>Enter a public arena code to play solo.</p>
+            <button type="button" onClick={() => router.replace("/play")}>
+              Back to play
+            </button>
+          </section>
+        </div>
       </main>
     );
   }
 
   if (loading) {
     return (
-      <main className="solo-quiz">
-        <p role="status">Loading public arena...</p>
+      <main className="game-quiz solo-quiz">
+        <SoloBackdrop />
+        <div className="game-quiz__shell">
+          <section className="solo-quiz__card solo-quiz__loading" role="status">
+            <span aria-hidden="true" />
+            <p>Loading your solo challenge...</p>
+          </section>
+        </div>
       </main>
     );
   }
 
   if (error || !arena) {
     return (
-      <main className="solo-quiz">
-        <section className="solo-quiz__card" role="alert">
-          <h1>Solo play unavailable</h1>
-          <p>{error || "This arena could not be loaded."}</p>
-          <button type="button" onClick={() => router.replace("/play")}>
-            Back to play
-          </button>
-        </section>
+      <main className="game-quiz solo-quiz">
+        <SoloBackdrop />
+        <div className="game-quiz__shell">
+          <section className="solo-quiz__card" role="alert">
+            <h1>Solo play unavailable</h1>
+            <p>{error || "This arena could not be loaded."}</p>
+            <button type="button" onClick={() => router.replace("/play")}>
+              Back to play
+            </button>
+          </section>
+        </div>
       </main>
     );
   }
 
   if (finished) {
     return (
-      <main className="solo-quiz">
-        <section className="solo-quiz__card solo-quiz__result">
-          <Trophy aria-hidden="true" />
-          <span>Solo run complete</span>
-          <h1>Nice work, {playerName}!</h1>
-          <strong>{score.toLocaleString()} pts</strong>
-          <p>
-            You answered {correctCount} of {arena.questions.length} questions
-            correctly.
-          </p>
-          <button type="button" onClick={() => router.replace("/play")}>
-            Finish
-          </button>
-        </section>
+      <main className="game-quiz solo-quiz">
+        <SoloBackdrop />
+        <div className="game-quiz__shell">
+          <SoloGameHeader
+            accessCode={accessCode}
+            arenaName={arena.arena_name}
+            playerName={playerName}
+            score={score}
+            onExit={() => router.replace("/play")}
+          />
+          <motion.section
+            className="game-quiz__scoreboard solo-quiz__result"
+            initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            aria-label="Solo game results"
+          >
+            <div className="game-quiz__scoreboard-heading">
+              <Trophy aria-hidden="true" />
+              <div>
+                <span>Solo run complete</span>
+                <h1>Your result</h1>
+              </div>
+            </div>
+            <motion.article
+              className="game-quiz__scoreboard-row game-quiz__scoreboard-row--you"
+              initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: reduceMotion ? 0 : 0.15 }}
+            >
+              <strong className="game-quiz__rank">1</strong>
+              <span className="game-quiz__avatar">
+                {playerName.trim().slice(0, 1).toUpperCase() || "S"}
+              </span>
+              <div className="game-quiz__scoreboard-player">
+                <strong>{playerName}</strong>
+                <small><Crown aria-hidden="true" /> Solo champion</small>
+                <div
+                  className="game-quiz__score-progress"
+                  role="progressbar"
+                  aria-label="Your final score"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={100}
+                >
+                  <motion.span
+                    initial={reduceMotion ? false : { width: 0 }}
+                    animate={{ width: "100%" }}
+                    transition={{ duration: reduceMotion ? 0 : 0.85 }}
+                  />
+                </div>
+              </div>
+              <div className="game-quiz__scoreboard-points">
+                <b>{score.toLocaleString()}</b>
+                <span>pts</span>
+              </div>
+            </motion.article>
+            <div className="solo-quiz__result-summary">
+              <div>
+                <strong>{correctCount}/{arena.questions.length}</strong>
+                <span>Correct answers</span>
+              </div>
+              <div>
+                <strong>
+                  {Math.round((correctCount / arena.questions.length) * 100)}%
+                </strong>
+                <span>Accuracy</span>
+              </div>
+            </div>
+            <button
+              className="solo-quiz__finish"
+              type="button"
+              onClick={() => router.replace("/play")}
+            >
+              Finish
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </motion.section>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="solo-quiz">
-      <header className="solo-quiz__header">
-        <div>
-          <span>Solo play · {accessCode}</span>
-          <h1>{arena.arena_name}</h1>
-          <p>Playing as {playerName}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => router.replace("/play")}
-          aria-label="Exit solo game"
-        >
-          <X />
-        </button>
-      </header>
-      {question && (
-        <section className="solo-quiz__card" aria-live="polite">
-          <div className="solo-quiz__progress">
-            <span>
-              Question {questionIndex + 1} of {arena.questions.length}
-            </span>
-            <span className={timeRemaining <= 5 ? "solo-quiz__urgent" : ""}>
-              <Clock3 aria-hidden="true" /> {timeRemaining}s
-            </span>
-          </div>
-          <h2>{question.prompt_text}</h2>
-          <div className="solo-quiz__options">
-            {question.options.map((option, index) => {
-              const isSelected = selectedAnswer === index;
-              const isCorrect = index === question.correct_option_index;
-              const revealed = selectedAnswer !== null;
-              return (
-                <button
-                  type="button"
-                  key={`${question.id}-${index}`}
-                  disabled={revealed || timedOut}
-                  className={[
-                    isSelected && isCorrect ? "solo-quiz__option--correct" : "",
-                    isSelected && !isCorrect ? "solo-quiz__option--wrong" : "",
-                    revealed && isCorrect ? "solo-quiz__option--answer" : "",
-                  ].join(" ")}
-                  onClick={() => submitAnswer(index)}
-                >
-                  <span>{String.fromCharCode(65 + index)}</span>
-                  {option}
-                  {isSelected && isCorrect && <Check aria-label="Correct" />}
-                  {isSelected && !isCorrect && <X aria-label="Incorrect" />}
-                </button>
-              );
-            })}
-          </div>
-          {(selectedAnswer !== null || timedOut) && (
-            <div className="solo-quiz__feedback" role="status">
-              <strong>
-                {timedOut
-                  ? "Time is up"
-                  : selectedAnswer === question.correct_option_index
-                    ? "Correct!"
-                    : "Not quite"}
-              </strong>
-              <p>
-                {timedOut
-                  ? `The answer was ${question.options[question.correct_option_index]}.`
-                  : selectedAnswer === question.correct_option_index
-                    ? `+${answerPoints} pts`
-                    : `The answer was ${question.options[question.correct_option_index]}.`}
-              </p>
-              <button type="button" onClick={continueQuiz}>
-                {questionIndex === arena.questions.length - 1
-                  ? "See my result"
-                  : "Continue"}
-                <ChevronRight aria-hidden="true" />
-              </button>
+    <main className="game-quiz solo-quiz">
+      <SoloBackdrop />
+      <div className="game-quiz__shell">
+        <SoloGameHeader
+          accessCode={accessCode}
+          arenaName={arena.arena_name}
+          playerName={playerName}
+          score={score}
+          onExit={() => router.replace("/play")}
+        />
+        {question && (
+          <motion.section
+            className="game-quiz__question solo-quiz__question"
+            aria-label="Solo question"
+            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            key={question.id}
+          >
+            <div className="solo-quiz__progress">
+              <div className="game-quiz__topline">
+                <span>
+                  Question {questionIndex + 1} of {arena.questions.length}
+                </span>
+                <strong>{question.point_value} pts</strong>
+              </div>
+              <div
+                className="solo-quiz__progress-track"
+                role="progressbar"
+                aria-label="Quiz progress"
+                aria-valuemin={0}
+                aria-valuemax={arena.questions.length}
+                aria-valuenow={questionIndex + 1}
+              >
+                <motion.span
+                  initial={reduceMotion ? false : { width: 0 }}
+                  animate={{
+                    width: `${((questionIndex + 1) / arena.questions.length) * 100}%`,
+                  }}
+                  transition={{ duration: reduceMotion ? 0 : 0.45 }}
+                />
+              </div>
             </div>
-          )}
-        </section>
-      )}
+
+            <div
+              className={`game-quiz__timer${timeRemaining <= 5 ? " game-quiz__timer--urgent" : ""}`}
+              aria-label={`${timeRemaining} seconds remaining`}
+            >
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle className="game-quiz__timer-track" cx="60" cy="60" r="52" />
+                <circle
+                  className="game-quiz__timer-progress"
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  style={{
+                    strokeDashoffset:
+                      326.73 *
+                      (1 - timeRemaining / question.time_limit_seconds),
+                  }}
+                />
+              </svg>
+              <strong>{timeRemaining}</strong>
+              <span>sec</span>
+            </div>
+
+            <motion.h1
+              className="game-quiz__typed-question"
+              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: reduceMotion ? 0 : 0.08 }}
+            >
+              {question.prompt_text}
+            </motion.h1>
+
+            <div className="game-quiz__options">
+              {question.options.map((option, index) => {
+                const isSelected = selectedAnswer === index;
+                const isCorrect = index === question.correct_option_index;
+                const hasRevealed = selectedAnswer !== null || timedOut;
+                return (
+                  <motion.button
+                    type="button"
+                    key={`${question.id}-${index}`}
+                    className={[
+                      "game-quiz__option",
+                      `game-quiz__option--${index % 4}`,
+                      isSelected ? "game-quiz__option--selected" : "",
+                      hasRevealed && isCorrect ? "game-quiz__option--correct" : "",
+                      isSelected && !isCorrect ? "game-quiz__option--wrong" : "",
+                    ].join(" ")}
+                    disabled={hasRevealed}
+                    onClick={() => submitAnswer(index)}
+                    whileTap={reduceMotion ? undefined : { scale: 0.96, rotate: -1 }}
+                    aria-pressed={isSelected}
+                  >
+                    <motion.span
+                      animate={
+                        isSelected && !reduceMotion
+                          ? { scale: [1, 1.18, 1], rotate: [0, -5, 5, 0] }
+                          : undefined
+                      }
+                      transition={{ duration: 0.42 }}
+                    >
+                      {isSelected ? (
+                        isCorrect ? <Check /> : <X />
+                      ) : (
+                        String.fromCharCode(65 + index)
+                      )}
+                    </motion.span>
+                    <strong>{option}</strong>
+                    {isSelected && (
+                      <motion.div
+                        className="game-quiz__option-result"
+                        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                      >
+                        <strong>{answerPoints.toLocaleString()} pts</strong>
+                        <small>
+                          {(question.time_limit_seconds - timeRemaining).toFixed(1)}s
+                        </small>
+                      </motion.div>
+                    )}
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            {(selectedAnswer !== null || timedOut) && (
+              <motion.div
+                className={[
+                  "solo-quiz__feedback",
+                  timedOut
+                    ? "solo-quiz__feedback--timeout"
+                    : selectedAnswer === question.correct_option_index
+                      ? "solo-quiz__feedback--correct"
+                      : "solo-quiz__feedback--wrong",
+                ].join(" ")}
+                role="status"
+                initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <strong>
+                  {timedOut
+                    ? "Time is up"
+                    : selectedAnswer === question.correct_option_index
+                      ? "Correct!"
+                      : "Not quite"}
+                </strong>
+                <p>
+                  {timedOut
+                    ? `The answer was ${question.options[question.correct_option_index]}.`
+                    : selectedAnswer === question.correct_option_index
+                      ? `+${answerPoints.toLocaleString()} pts`
+                      : `The answer was ${question.options[question.correct_option_index]}.`}
+                </p>
+                <button type="button" onClick={continueQuiz}>
+                  {questionIndex === arena.questions.length - 1
+                    ? "See my result"
+                    : "Continue"}
+                  <ChevronRight aria-hidden="true" />
+                </button>
+              </motion.div>
+            )}
+          </motion.section>
+        )}
+      </div>
     </main>
   );
 }
