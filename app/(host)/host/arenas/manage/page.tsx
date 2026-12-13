@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Edit3, Play, Trash2, Trophy, Users } from "lucide-react";
+import { Edit3, History, Play, Trash2, Trophy, Users } from "lucide-react";
 import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
 import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
 import { ConfirmModal } from "@/app/components/common/ConfirmModal";
@@ -55,6 +55,7 @@ function ManageArenaContent() {
         <Link id="arena-detail-edit" href={`/host/arenas/manage/edit?arenaId=${encodeURIComponent(arenaId)}`}><Edit3 /><span><strong>Edit arena</strong><small>Update questions</small></span></Link>
         <Link id="arena-detail-players" href={`/host/arenas/manage/players?arenaId=${encodeURIComponent(arenaId)}`}><Users /><span><strong>Participants</strong><small>View joined players</small></span></Link>
         <Link id="arena-detail-leaderboard" href={`/host/arenas/manage/leaderboard?arenaId=${encodeURIComponent(arenaId)}`}><Trophy /><span><strong>Leaderboard</strong><small>View rankings</small></span></Link>
+        <Link id="arena-detail-sessions" href={`/host/arenas/manage/sessions?arenaId=${encodeURIComponent(arenaId)}`}><History /><span><strong>Game history</strong><small>Browse past runs</small></span></Link>
       </section>
       <section id="arena-detail-questions" className="host-section">
         <div className="arena-question-section__heading">

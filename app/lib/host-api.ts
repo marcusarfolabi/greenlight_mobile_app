@@ -58,6 +58,30 @@ export type ArenaScoreboardEntry = {
   last_answered_at?: string | null;
 };
 
+export type ArenaSessionSummary = {
+  session_id: string;
+  status: "waiting" | "in_progress" | "completed";
+  created_at: string;
+  started_at: string | null;
+  ended_at: string | null;
+  participant_count: number;
+};
+
+export type ArenaSessionPlayer = {
+  player_id: number;
+  username: string;
+  avatar: string | null;
+  total_score: number;
+  answers_correct: number;
+  answers_total: number;
+  rank: number | null;
+  payout_eligible: boolean;
+};
+
+export type ArenaSessionDetail = ArenaSessionSummary & {
+  participants: ArenaSessionPlayer[];
+};
+
 export type ArenaLobby = {
   players: Array<{
     id: number | null;
@@ -170,6 +194,18 @@ export const hostApi = {
   async getArenaScoreboard(arenaId: string) {
     const { data } = await api.get<ArenaScoreboardEntry[]>(
       `/arenas/${arenaId}/scoreboard`,
+    );
+    return data;
+  },
+  async getArenaSessions(arenaId: string) {
+    const { data } = await api.get<ArenaSessionSummary[]>(
+      `/arenas/${arenaId}/sessions`,
+    );
+    return data;
+  },
+  async getArenaSession(arenaId: string, sessionId: string) {
+    const { data } = await api.get<ArenaSessionDetail>(
+      `/arenas/${arenaId}/sessions/${sessionId}`,
     );
     return data;
   },
