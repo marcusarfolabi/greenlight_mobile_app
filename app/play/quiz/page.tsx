@@ -52,6 +52,8 @@ function QuizContent() {
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
   const revealSoundRef = useRef<HTMLAudioElement | null>(null);
   const waitingMusicRef = useRef<HTMLAudioElement | null>(null);
+  const typingAudioContextRef = useRef<AudioContext | null>(null);
+  const lastTypingClickAtRef = useRef(0);
   const previousScoreboardVisibleRef = useRef(false);
   const countdownSoundPlayedRef = useRef(false);
   const revealSoundPlayedRef = useRef(false);
@@ -61,6 +63,14 @@ function QuizContent() {
   useEffect(() => {
     soundMutedRef.current = soundMuted;
   }, [soundMuted]);
+
+  useEffect(
+    () => () => {
+      void typingAudioContextRef.current?.close();
+      typingAudioContextRef.current = null;
+    },
+    [],
+  );
 
   const playSound = useCallback(
     (kind: "answer" | "scoreboard") => {
@@ -362,6 +372,31 @@ function QuizContent() {
     const typingTimer = window.setInterval(() => {
       characterIndex += 1;
       setVisibleQuestionText(question.prompt_text.slice(0, characterIndex));
+      const now = performance.now();
+      if (!soundMutedRef.current && now - lastTypingClickAtRef.current >= 85) {
+        lastTypingClickAtRef.current = now;
+        const audioContext =
+          typingAudioContextRef.current ??
+          (typingAudioContextRef.current = new AudioContext());
+        if (audioContext.state === "suspended") {
+          void audioContext.resume().catch(() => undefined);
+        }
+        const oscillator = audioContext.createOscillator();
+        const volume = audioContext.createGain();
+        const startAt = audioContext.currentTime;
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(
+          1250 + (characterIndex % 3) * 90,
+          startAt,
+        );
+        oscillator.frequency.exponentialRampToValueAtTime(720, startAt + 0.025);
+        volume.gain.setValueAtTime(0.018, startAt);
+        volume.gain.exponentialRampToValueAtTime(0.001, startAt + 0.03);
+        oscillator.connect(volume);
+        volume.connect(audioContext.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.03);
+      }
       if (characterIndex >= question.prompt_text.length) {
         window.clearInterval(typingTimer);
       }
