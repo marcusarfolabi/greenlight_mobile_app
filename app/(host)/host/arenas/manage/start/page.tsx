@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Play, Share2, Users } from "lucide-react";
@@ -32,10 +31,6 @@ function StartContent() {
         ? `${window.location.origin}/play?access_code=${encodeURIComponent(arena.access_code)}`
         : `https://greenlightquiz.com/play?access_code=${encodeURIComponent(arena.access_code)}`;
     queueMicrotask(() => setJoinUrl(url));
-
-    const interval = window.setInterval(() => {
-      hostApi.getArenaLobby(arena.access_code!).then(setLobby).catch(() => undefined);
-    }, 5000);
 
     let mounted = true;
     const connect = () => {
@@ -71,12 +66,14 @@ function StartContent() {
 
     connect();
     const handleVisibility = () => {
-      if (!document.hidden && socketRef.current?.readyState !== WebSocket.OPEN) connect();
+      if (!document.hidden) {
+        if (socketRef.current?.readyState !== WebSocket.OPEN) connect();
+        hostApi.getArenaLobby(arena.access_code!).then(setLobby).catch(() => undefined);
+      }
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      window.clearInterval(interval);
       mounted = false;
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
       socketRef.current?.close();
@@ -204,7 +201,6 @@ function StartContent() {
           />
           <button type="button" className="host-primary-button" onClick={startCountdown}><Play /> Start countdown </button>
         </div>
-        <Link className="arena-lobby-actions__secondary" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /> Open control room</Link>
       </div>
     </main>
   );

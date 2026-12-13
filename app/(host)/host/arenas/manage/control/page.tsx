@@ -121,8 +121,6 @@ function ControlContent() {
   useEffect(() => {
     if (!arena?.access_code) return;
     let mounted = true;
-    let lobbyInterval: ReturnType<typeof setInterval> | null = null;
-
     const refreshLobby = () => {
       hostApi
         .getArenaLobby(arena.access_code!)
@@ -301,7 +299,6 @@ function ControlContent() {
     };
 
     refreshLobby();
-    lobbyInterval = setInterval(refreshLobby, 5000);
     connect();
 
     const handleVisibility = () => {
@@ -314,7 +311,6 @@ function ControlContent() {
 
     return () => {
       mounted = false;
-      if (lobbyInterval) clearInterval(lobbyInterval);
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
       socketRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);

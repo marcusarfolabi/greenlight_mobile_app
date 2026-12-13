@@ -75,6 +75,7 @@ function QuizContent() {
   const previousScoreboardVisibleRef = useRef(false);
   const countdownSoundPlayedRef = useRef(false);
   const revealSoundPlayedRef = useRef(false);
+  const confettiTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soundMutedRef = useRef(soundMuted);
   const volumeRef = useRef(volume);
   const reduceMotion = useReducedMotion();
@@ -119,6 +120,15 @@ function QuizContent() {
     () => () => {
       void typingAudioContextRef.current?.close();
       typingAudioContextRef.current = null;
+      if (confettiTimeoutRef.current) {
+        clearTimeout(confettiTimeoutRef.current);
+        confettiTimeoutRef.current = null;
+      }
+      answerSoundRef.current?.pause();
+      scoreboardSoundRef.current?.pause();
+      countdownSoundRef.current?.pause();
+      revealSoundRef.current?.pause();
+      waitingMusicRef.current?.pause();
     },
     [],
   );
@@ -383,7 +393,7 @@ function QuizContent() {
           colors,
           scalar: 0.9,
         });
-        window.setTimeout(() => {
+        confettiTimeoutRef.current = window.setTimeout(() => {
           void confetti({
             particleCount: 45,
             angle: 60,

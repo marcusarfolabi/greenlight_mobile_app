@@ -118,7 +118,9 @@ function GameLobbyContent() {
 
     return () => {
       audio.pause();
+      joinSoundRef.current?.pause();
       audioRef.current = null;
+      joinSoundRef.current = null;
     };
   }, [queryName]);
 
@@ -366,7 +368,7 @@ function GameLobbyContent() {
 
   const toggleLobbySound = async () => {
     if (!audioRef.current) {
-      audioRef.current = new Audio("/audios/lobby1.mp3");
+      audioRef.current = new Audio("/audios/lobby7.mp3");
       audioRef.current.loop = true;
       audioRef.current.volume = volume / 100;
     }
