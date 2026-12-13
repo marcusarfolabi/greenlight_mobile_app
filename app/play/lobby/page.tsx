@@ -275,7 +275,10 @@ function GameLobbyContent() {
         socket.send(
           JSON.stringify({
             type: "register_player",
-            payload: { player_name: queryName },
+            payload: {
+              player_name: queryName,
+              player_id: getStoredPlayerId(),
+            },
           }),
         );
         if (savedStyle && playerIdRef.current) {
@@ -305,13 +308,13 @@ function GameLobbyContent() {
               player_name?: string;
             };
           };
-          if (
-            message.type === "player_removed" &&
-            (
-              Number(message.payload?.player_id) === Number(getStoredPlayerId()) ||
-              message.payload?.player_name?.toLowerCase() === queryName.toLowerCase()
-            )
-          ) {
+          const storedPlayerId = getStoredPlayerId();
+          const matchesRemovedPlayer =
+            storedPlayerId !== null
+              ? Number(message.payload?.player_id) === Number(storedPlayerId)
+              : message.payload?.player_name?.toLowerCase() ===
+                queryName.toLowerCase();
+          if (message.type === "player_removed" && matchesRemovedPlayer) {
             clearArenaSessionStorage();
             wsRef.current?.close();
             router.replace("/play");

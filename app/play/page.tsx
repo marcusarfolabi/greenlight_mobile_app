@@ -61,6 +61,7 @@ function PlayEntryContent() {
   );
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState("");
+  const [soloPlay, setSoloPlay] = useState(false);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   const step = pin.length === 4 ? "nickname" : "pin";
@@ -126,6 +127,13 @@ function PlayEntryContent() {
 
     const selectedName = nickname.trim() || generateNickname();
     try {
+      if (soloPlay) {
+        router.push(
+          `/play/solo?access_code=${encodeURIComponent(pin)}&name=${encodeURIComponent(selectedName)}`,
+        );
+        return;
+      }
+
       const result = await validateAccessCode(
         pin,
         selectedName,
@@ -286,6 +294,18 @@ function PlayEntryContent() {
                 </button>
               </div>
 
+              <label className="play-entry__solo-option">
+                <input
+                  type="checkbox"
+                  checked={soloPlay}
+                  onChange={(event) => setSoloPlay(event.target.checked)}
+                />
+                <span>
+                  <strong>Play solo</strong>
+                  <small>For public arenas. You control when to continue.</small>
+                </span>
+              </label>
+
               {error && <p className="play-entry__error" role="alert">{error}</p>}
 
               <button
@@ -293,7 +313,13 @@ function PlayEntryContent() {
                 className="play-entry__join"
                 disabled={isJoining}
               >
-                {isJoining ? "Joining..." : "Join Game"}
+                {isJoining
+                  ? soloPlay
+                    ? "Loading..."
+                    : "Joining..."
+                  : soloPlay
+                    ? "Start Solo Game"
+                    : "Join Game"}
               </button>
               <button
                 type="button"

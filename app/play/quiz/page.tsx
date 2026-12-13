@@ -108,6 +108,19 @@ function QuizContent() {
   const volumeRef = useRef(volume);
   const reduceMotion = useReducedMotion();
 
+  const getStoredPlayerId = useCallback((): number | string | null => {
+    try {
+      const activeSession = localStorage.getItem("active_arena_session");
+      return activeSession
+        ? (JSON.parse(activeSession) as {
+            player_id?: number | string;
+          }).player_id ?? null
+        : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     soundMutedRef.current = soundMuted;
   }, [soundMuted]);
@@ -211,7 +224,10 @@ function QuizContent() {
         socket.send(
           JSON.stringify({
             type: "register_player",
-            payload: { player_name: playerName },
+            payload: {
+              player_name: playerName,
+              player_id: getStoredPlayerId(),
+            },
           }),
         );
       };
@@ -235,10 +251,13 @@ function QuizContent() {
               answer_selected?: number;
             };
           };
-          if (
-            message.type === "player_removed" &&
-            message.payload?.player_name?.toLowerCase() === playerName.toLowerCase()
-          ) {
+          const storedPlayerId = getStoredPlayerId();
+          const matchesRemovedPlayer =
+            storedPlayerId !== null
+              ? Number(message.payload?.player_id) === Number(storedPlayerId)
+              : message.payload?.player_name?.toLowerCase() ===
+                playerName.toLowerCase();
+          if (message.type === "player_removed" && matchesRemovedPlayer) {
             clearArenaSessionStorage();
             socketRef.current?.close();
             router.replace("/play");
@@ -434,7 +453,14 @@ function QuizContent() {
       socketRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [arenaConcluded, pin, playerName, router, reconnectAttempt]);
+  }, [
+    arenaConcluded,
+    getStoredPlayerId,
+    pin,
+    playerName,
+    router,
+    reconnectAttempt,
+  ]);
 
   useEffect(() => {
     if (timeRemaining <= 0) return;

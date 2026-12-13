@@ -36,6 +36,19 @@ export interface PlayerBankingDetails {
   payout_method: "bank_transfer";
 }
 
+export interface SoloArena {
+  arena_id: string;
+  arena_name: string;
+  questions: Array<{
+    id: number;
+    prompt_text: string;
+    time_limit_seconds: number;
+    point_value: number;
+    options: string[];
+    correct_option_index: number;
+  }>;
+}
+
 const LOBBY_HEARTBEAT_INTERVAL_MS = 20_000;
 const LOBBY_HEARTBEAT_TIMEOUT_MS = 65_000;
 
@@ -120,6 +133,17 @@ export async function saveGuestPlayerBankingDetails(
 export async function getLobbyInfo(accessCode: string, signal?: AbortSignal) {
   const response = await api.get<LobbyInfo>(
     `/arenas/lobby/${encodeURIComponent(accessCode)}`,
+    { signal },
+  );
+  return response.data;
+}
+
+export async function getPublicSoloArena(
+  accessCode: string,
+  signal?: AbortSignal,
+) {
+  const response = await api.get<SoloArena>(
+    `/arenas/public/access-code/${encodeURIComponent(accessCode)}/solo`,
     { signal },
   );
   return response.data;
