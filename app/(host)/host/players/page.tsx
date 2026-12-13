@@ -91,7 +91,10 @@ export default function PlayersPage() {
         ) : (
           <div className="host-player-list">
             {players.map((player) => (
-              <article className="host-player-row" key={player.id}>
+              <article
+                className="host-player-row host-player-row--deletable"
+                key={player.id}
+              >
                 <span className="host-player-row__avatar">
                   {player.username?.slice(0, 1).toUpperCase() || "P"}
                 </span>

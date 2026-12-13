@@ -4,9 +4,17 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CreditCard, Edit3, History, PersonSitting, Play, Trash2, Trophy, Users } from "lucide-react";
-import { hostApi, type ArenaDetail } from "@/app/lib/host-api";
+import {
+  hostApi,
+  type ArenaDetail,
+} from "@/app/lib/host-api";
 import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
 import { ConfirmModal } from "@/app/components/common/ConfirmModal";
+
+type ArenaHistoryCheck =
+  | { arenaId: string; status: "loaded"; hasHistory: boolean }
+  | { arenaId: string; status: "error" }
+  | null;
 
 function ManageArenaContent() {
   const searchParams = useSearchParams();
@@ -20,6 +28,8 @@ function ManageArenaContent() {
   const [clearingHistory, setClearingHistory] = useState(false);
   const [clearHistoryConfirmOpen, setClearHistoryConfirmOpen] = useState(false);
   const [historyDeleteError, setHistoryDeleteError] = useState("");
+  const [arenaHistoryCheck, setArenaHistoryCheck] =
+    useState<ArenaHistoryCheck>(null);
 
   useEffect(() => {
     if (!arenaId) return;
@@ -28,6 +38,42 @@ function ManageArenaContent() {
       .catch(() => setError("Could not load this arena."))
       .finally(() => setLoading(false));
   }, [arenaId]);
+
+  useEffect(() => {
+    if (!arenaId) return;
+    let active = true;
+    hostApi
+      .getArenaSessions(arenaId)
+      .then((sessions) => {
+        if (active) {
+          setArenaHistoryCheck({
+            arenaId,
+            status: "loaded",
+            hasHistory: sessions.some((session) => !session.is_current),
+          });
+        }
+      })
+      .catch((historyError: unknown) => {
+        console.error("Could not check arena game history", historyError);
+        if (active) {
+          setArenaHistoryCheck({ arenaId, status: "error" });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [arenaId]);
+
+  const currentArenaHistoryCheck =
+    arenaHistoryCheck?.arenaId === arenaId ? arenaHistoryCheck : null;
+  const hasGameHistory =
+    currentArenaHistoryCheck?.status === "loaded" &&
+    currentArenaHistoryCheck.hasHistory;
+  const historyCheckError =
+    currentArenaHistoryCheck?.status === "error"
+      ? "Could not check game history. The clear action is unavailable."
+      : "";
 
   if (!arenaId) return <main className="host-page"><article className="host-empty"><h2>Arena unavailable</h2><p>Arena ID is missing.</p></article></main>;
   if (loading) return <main className="host-page"><div className="host-loading">Loading arena...</div></main>;
@@ -64,11 +110,10 @@ function ManageArenaContent() {
     <main id={`arena-detail-${arenaId}`} className="host-page">
       <header id="arena-detail-header" className="host-page__header">
         <div><h1>{arena.arena_name}</h1><p>{arena.is_public ? "Public" : "Private"} live quiz session · #{arena.access_code}</p></div>
-        <Link className="host-primary-button" href={`/host/arenas/manage/start?arenaId=${encodeURIComponent(arenaId)}`}><PersonSitting /> Lobby</Link>
         <button className="host-danger-button" type="button" onClick={() => setDeleteConfirmOpen(true)} disabled={deleting}><Trash2 /> {deleting ? "Deleting..." : "Delete"}</button>
       </header>
       <section id="arena-detail-actions" className="host-action-grid">
-        <Link id="arena-detail-control" href={`/host/arenas/manage/control?arenaId=${encodeURIComponent(arenaId)}`}><Play /><span><strong>Control room</strong><small>Manage live rounds</small></span></Link>
+        <Link id="arena-detail-control" href={`/host/arenas/manage/start?arenaId=${encodeURIComponent(arenaId)}`}><PersonSitting /><span><strong>Lobby room</strong><small>Lobby to go live rounds</small></span></Link>
         <Link id="arena-detail-edit" href={`/host/arenas/manage/edit?arenaId=${encodeURIComponent(arenaId)}`}><Edit3 /><span><strong>Edit arena</strong><small>Update questions</small></span></Link>
         <Link id="arena-detail-sessions" href={`/host/arenas/manage/sessions?arenaId=${encodeURIComponent(arenaId)}`}><History /><span><strong>Game history</strong><small>Browse past runs</small></span></Link>
         {arena.payout_details_requested && (
@@ -83,16 +128,21 @@ function ManageArenaContent() {
             </span>
           </Link>
         )}
-        <button
-          id="arena-detail-clear-history"
-          className="host-danger-button"
-          type="button"
-          onClick={() => setClearHistoryConfirmOpen(true)}
-          disabled={clearingHistory}
-        >
-          <Trash2 /> Clear game history
-        </button>
+        {hasGameHistory && (
+          <button
+            id="arena-detail-clear-history"
+            className="host-danger-button"
+            type="button"
+            onClick={() => setClearHistoryConfirmOpen(true)}
+            disabled={clearingHistory}
+          >
+            <Trash2 /> Clear game history
+          </button>
+        )}
       </section>
+      {historyCheckError && (
+        <p className="host-form__error" role="alert">{historyCheckError}</p>
+      )}
       {historyDeleteError && (
         <p className="host-form__error" role="alert">{historyDeleteError}</p>
       )}

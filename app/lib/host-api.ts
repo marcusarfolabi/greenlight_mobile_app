@@ -118,6 +118,7 @@ export type ArenaSessionSummary = {
   started_at: string | null;
   ended_at: string | null;
   participant_count: number;
+  is_current: boolean;
 };
 
 export type ArenaSessionPlayer = {

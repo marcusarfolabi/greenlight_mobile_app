@@ -1,5 +1,6 @@
 "use client";
 
+import { Clock3, ListChecks, Star } from "lucide-react";
 import { ArenaInput } from "./ArenaInput";
 import { ArenaSelect } from "./ArenaSelect";
 import { ArenaTextarea } from "./ArenaTextarea";
@@ -165,9 +166,18 @@ export function ArenaQuestionTable({
               <>
                 <strong>{question.prompt_text}</strong>
                 <div className="arena-question-row__meta">
-                  <span>{question.type.replaceAll("_", " ")}</span>
-                  <span>{question.time_limit_seconds}s</span>
-                  <span>{question.point_value} pts</span>
+                  <span>
+                    <ListChecks size={12} aria-hidden="true" />
+                    {question.type.replaceAll("_", " ")}
+                  </span>
+                  <span>
+                    <Clock3 size={12} aria-hidden="true" />
+                    {question.time_limit_seconds}s
+                  </span>
+                  <span>
+                    <Star size={12} aria-hidden="true" />
+                    {question.point_value} pts
+                  </span>
                 </div>
               </>
             )}
