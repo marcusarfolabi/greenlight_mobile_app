@@ -471,9 +471,10 @@ export const hostApi = {
     const { data } = await api.get<SubscriptionPlan[]>("/subscriptions/plans");
     return data;
   },
-  async getOrganizationUsage() {
+  async getOrganizationUsage(offset = 0, limit = 10) {
     const { data } = await api.get<OrganizationUsageSummary>(
       "/arenas/organization/usage",
+      { params: { offset, limit } },
     );
     return data;
   },

@@ -5650,6 +5650,23 @@ body {
   margin-top: 0.65rem;
 }
 
+.usage-pagination {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+  text-align: center;
+}
+
+.usage-pagination > span {
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+}
+
+.usage-pagination .usage-history-error {
+  margin: 0;
+}
+
 .usage-billing-link {
   width: 100%;
 }
@@ -5734,6 +5751,11 @@ body {
   }
 
   .host-player-pagination button {
+    width: auto;
+    min-width: 12rem;
+  }
+
+  .usage-pagination .usage-load-more {
     width: auto;
     min-width: 12rem;
   }

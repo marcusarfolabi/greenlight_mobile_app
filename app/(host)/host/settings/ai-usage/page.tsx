@@ -19,7 +19,7 @@ import {
   type OrganizationUsageSummary,
 } from "@/app/lib/host-api";
 
-const HISTORY_PAGE_SIZE = 10;
+const USAGE_PAGE_SIZE = 10;
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -46,9 +46,12 @@ export default function AIUsagePage() {
   const [usage, setUsage] = useState<OrganizationUsageSummary | null>(null);
   const [logs, setLogs] = useState<ArenaTokenUsageLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [arenaLoading, setArenaLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [arenaHasMore, setArenaHasMore] = useState(false);
   const [historyHasMore, setHistoryHasMore] = useState(false);
   const [error, setError] = useState("");
+  const [arenaError, setArenaError] = useState("");
   const [historyError, setHistoryError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -56,9 +59,12 @@ export default function AIUsagePage() {
     let active = true;
 
     hostApi
-      .getOrganizationUsage()
+      .getOrganizationUsage(0, USAGE_PAGE_SIZE)
       .then((data) => {
-        if (active) setUsage(data);
+        if (active) {
+          setUsage(data);
+          setArenaHasMore(data.arenas.length < data.arenas_used);
+        }
       })
       .catch(() => {
         if (active) setError("Could not load subscription usage.");
@@ -68,11 +74,11 @@ export default function AIUsagePage() {
       });
 
     hostApi
-      .getTokenUsageLogs(0, HISTORY_PAGE_SIZE)
+      .getTokenUsageLogs(0, USAGE_PAGE_SIZE)
       .then((data) => {
         if (active) {
           setLogs(data);
-          setHistoryHasMore(data.length === HISTORY_PAGE_SIZE);
+          setHistoryHasMore(data.length === USAGE_PAGE_SIZE);
         }
       })
       .catch(() => {
@@ -87,16 +93,46 @@ export default function AIUsagePage() {
     };
   }, [reloadKey]);
 
+  const loadMoreArenas = async () => {
+    if (!usage || arenaLoading || !arenaHasMore) return;
+
+    const offset = usage.arenas.length;
+    setArenaLoading(true);
+    setArenaError("");
+    try {
+      const nextPage = await hostApi.getOrganizationUsage(
+        offset,
+        USAGE_PAGE_SIZE,
+      );
+      setUsage((current) =>
+        current
+          ? {
+              ...current,
+              arenas: [...current.arenas, ...nextPage.arenas],
+              arenas_used: nextPage.arenas_used,
+            }
+          : current,
+      );
+      setArenaHasMore(offset + nextPage.arenas.length < nextPage.arenas_used);
+    } catch {
+      setArenaError("Could not load more arena usage. Please try again.");
+    } finally {
+      setArenaLoading(false);
+    }
+  };
+
   const loadMoreHistory = async () => {
+    if (historyLoading || !historyHasMore) return;
+
     setHistoryLoading(true);
     setHistoryError("");
     try {
       const nextLogs = await hostApi.getTokenUsageLogs(
         logs.length,
-        HISTORY_PAGE_SIZE,
+        USAGE_PAGE_SIZE,
       );
       setLogs((current) => [...current, ...nextLogs]);
-      setHistoryHasMore(nextLogs.length === HISTORY_PAGE_SIZE);
+      setHistoryHasMore(nextLogs.length === USAGE_PAGE_SIZE);
     } catch {
       setHistoryError("Could not load more AI activity.");
     } finally {
@@ -136,8 +172,10 @@ export default function AIUsagePage() {
             type="button"
             onClick={() => {
               setLoading(true);
+              setArenaLoading(false);
               setHistoryLoading(true);
               setError("");
+              setArenaError("");
               setHistoryError("");
               setReloadKey((key) => key + 1);
             }}
@@ -265,33 +303,51 @@ export default function AIUsagePage() {
                 <p>No arenas have been created for this workspace.</p>
               </article>
             ) : (
-              <div className="usage-arena-list">
-                {usage.arenas.map((arena) => (
-                  <article className="usage-arena-row" key={arena.arena_id}>
-                    <div className="usage-arena-row__identity">
-                      <strong>{arena.arena_name}</strong>
-                      <span>
-                        Created {formatDate(arena.created_at)}
-                      </span>
-                    </div>
-                    <div className="usage-arena-row__metrics">
-                      <span>
-                        <Users aria-hidden="true" />
-                        {arena.players_used}
-                        {usage.max_players === null
-                          ? hasPlan
-                            ? " / Unlimited players"
-                            : " players"
-                          : ` / ${usage.max_players} players`}
-                      </span>
-                      <span>
-                        <Sparkles aria-hidden="true" />
-                        {arena.ai_tokens_used.toLocaleString()} AI tokens used
-                      </span>
-                    </div>
-                  </article>
-                ))}
-              </div>
+              <>
+                <div className="usage-arena-list">
+                  {usage.arenas.map((arena) => (
+                    <article className="usage-arena-row" key={arena.arena_id}>
+                      <div className="usage-arena-row__identity">
+                        <strong>{arena.arena_name}</strong>
+                        <span>Created {formatDate(arena.created_at)}</span>
+                      </div>
+                      <div className="usage-arena-row__metrics">
+                        <span>
+                          <Users aria-hidden="true" />
+                          {arena.players_used}
+                          {usage.max_players === null
+                            ? hasPlan
+                              ? " / Unlimited players"
+                              : " players"
+                            : ` / ${usage.max_players} players`}
+                        </span>
+                        <span>
+                          <Sparkles aria-hidden="true" />
+                          {arena.ai_tokens_used.toLocaleString()} AI tokens used
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <div className="usage-pagination" aria-live="polite">
+                  <span>
+                    Showing {usage.arenas.length} of {usage.arenas_used} arenas
+                  </span>
+                  {arenaError && (
+                    <p className="usage-history-error">{arenaError}</p>
+                  )}
+                  {arenaHasMore && (
+                    <button
+                      className="host-primary-button usage-load-more"
+                      type="button"
+                      onClick={loadMoreArenas}
+                      disabled={arenaLoading}
+                    >
+                      {arenaLoading ? "Loading arenas..." : "Load more arenas"}
+                    </button>
+                  )}
+                </div>
+              </>
             )}
           </section>
 
@@ -309,32 +365,40 @@ export default function AIUsagePage() {
                 <p>No AI usage activity has been recorded yet.</p>
               </article>
             ) : logs.length > 0 ? (
-              <div className="usage-history-list">
-                {logs.map((log) => (
-                  <article className="usage-history-row" key={log.id}>
-                    <span className="usage-history-row__icon">
-                      {log.operation.includes("preview") ? (
-                        <Bot aria-hidden="true" />
-                      ) : (
-                        <Activity aria-hidden="true" />
-                      )}
-                    </span>
-                    <div className="usage-history-row__details">
-                      <strong>
-                        {log.arena_name ||
-                          (log.arena_id
-                            ? `Arena ${log.arena_id.slice(0, 8)}`
-                            : "AI question preview")}
-                      </strong>
-                      <span>
-                        {log.operation.replaceAll("_", " ")} ·{" "}
-                        {formatDate(log.created_at)}
+              <>
+                <div className="usage-history-list">
+                  {logs.map((log) => (
+                    <article className="usage-history-row" key={log.id}>
+                      <span className="usage-history-row__icon">
+                        {log.operation.includes("preview") ? (
+                          <Bot aria-hidden="true" />
+                        ) : (
+                          <Activity aria-hidden="true" />
+                        )}
                       </span>
-                    </div>
-                    <b>{log.tokens_used.toLocaleString()} tokens</b>
-                  </article>
-                ))}
-              </div>
+                      <div className="usage-history-row__details">
+                        <strong>
+                          {log.arena_name ||
+                            (log.arena_id
+                              ? `Arena ${log.arena_id.slice(0, 8)}`
+                              : "AI question preview")}
+                        </strong>
+                        <span>
+                          {log.operation.replaceAll("_", " ")} ·{" "}
+                          {formatDate(log.created_at)}
+                        </span>
+                      </div>
+                      <b>{log.tokens_used.toLocaleString()} tokens</b>
+                    </article>
+                  ))}
+                </div>
+                <div className="usage-pagination" aria-live="polite">
+                  <span>
+                    Showing {logs.length} AI activity records
+                    {historyHasMore ? " loaded" : ""}
+                  </span>
+                </div>
+              </>
             ) : null}
             {historyLoading && logs.length === 0 && (
               <div className="host-loading" aria-live="polite">
