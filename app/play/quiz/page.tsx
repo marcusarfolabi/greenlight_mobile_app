@@ -6,7 +6,7 @@ import { Check, Clock3, Crown, Trophy, Volume2, VolumeX } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
 import type { ArenaDetail } from "@/app/lib/host-api";
-import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
+import { buildLobbyWebSocketUrl, leaveLobby } from "@/app/lib/play-api";
 import { clearArenaSessionStorage } from "@/app/lib/play";
 
 type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
@@ -44,6 +44,8 @@ function QuizContent() {
   const [visibleQuestionText, setVisibleQuestionText] = useState("");
   const [socketReady, setSocketReady] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
+  const [leavingArena, setLeavingArena] = useState(false);
+  const [leaveError, setLeaveError] = useState("");
   const socketRef = useRef<WebSocket | null>(null);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
   const scoreboardSoundRef = useRef<HTMLAudioElement | null>(null);
@@ -428,6 +430,30 @@ function QuizContent() {
     }
   };
 
+  const leaveAndRejoin = async () => {
+    setLeavingArena(true);
+    setLeaveError("");
+    try {
+      const activeSession = localStorage.getItem("active_arena_session");
+      if (activeSession) {
+        const parsed = JSON.parse(activeSession) as {
+          player_id?: number | string;
+        };
+        if (parsed.player_id) {
+          await leaveLobby(pin, parsed.player_id);
+        }
+      }
+      socketRef.current?.close();
+      clearArenaSessionStorage();
+      router.replace(`/play?access_code=${encodeURIComponent(pin)}`);
+    } catch (error) {
+      console.error("Could not leave the arena", error);
+      setLeaveError("Could not leave the arena right now. Check your connection and try again.");
+    } finally {
+      setLeavingArena(false);
+    }
+  };
+
   return (
     <main id="game-quiz" className="game-quiz">
       <div className="game-lobby__backdrop" aria-hidden="true">
@@ -464,6 +490,23 @@ function QuizContent() {
             </button>
           </div>
         </div>
+
+        {!socketReady && (
+          <section className="game-quiz__reconnect" role="status">
+            <div>
+              <strong>Can’t connect to the host</strong>
+              <p>Check your connection, or leave and rejoin with the arena code.</p>
+            </div>
+            <button
+              type="button"
+              onClick={leaveAndRejoin}
+              disabled={leavingArena}
+            >
+              {leavingArena ? "Leaving..." : "Leave & rejoin"}
+            </button>
+            {leaveError && <p className="game-quiz__reconnect-error" role="alert">{leaveError}</p>}
+          </section>
+        )}
 
         {scoreboardVisible ? (
           <motion.section
