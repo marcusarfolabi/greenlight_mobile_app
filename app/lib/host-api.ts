@@ -4,6 +4,9 @@ export type ArenaSummary = {
   id: string;
   arena_name: string;
   is_public: boolean;
+  category?: string | null;
+  category_id?: number | null;
+  category_name?: string | null;
   access_code: number;
   created_at: string;
   updated_at: string;
@@ -16,21 +19,70 @@ export type ArenaSummary = {
   };
 };
 
-export type ArenaDetail = ArenaSummary & {
-  questions?: Array<{
-    id: number;
+export type ArenaQuestionType =
+  | "multiple_choice"
+  | "multiple_select"
+  | "true_false"
+  | "numeric"
+  | "short_answer";
+
+export type ArenaCreateQuestion = {
+  prompt_text: string;
+  time_limit_seconds: number;
+  point_value: number;
+  type: ArenaQuestionType;
+  options: string[];
+  correct_option_index: number | null;
+  correct_answers: number[];
+  correct_answer_string: string;
+  is_ai_generated: boolean;
+};
+
+export type ArenaQuestion = {
+  id?: number;
+  prompt_text: string;
+  time_limit_seconds: number;
+  point_value: number;
+  type: ArenaQuestionType;
+  options: string[];
+  correct_option_index: number | null;
+  correct_answers: number[];
+  correct_answer_string: string | null;
+  status?: string;
+  is_ai_generated?: boolean;
+  ai_tokens_cost?: number;
+};
+
+export type ArenaCategory = {
+  id: number;
+  name: string;
+  slug: string;
+};
+
+export type ArenaQuestionUploadPreview = {
+  parsed_count: number;
+  errors: string[];
+  sample?: Array<{
     prompt_text: string;
-    time_limit_seconds: number;
-    type: string;
-    point_value: number;
-    options: string[];
-    correct_option_index: number | null;
-    correct_answers: number[];
-    correct_answer_string: string | null;
-    status?: string;
-    is_ai_generated?: boolean;
-    ai_tokens_cost?: number;
+    options?: string[];
+    correct_option_index?: number | null;
+    correct_answer?: string | number | null;
   }>;
+  token_info?: {
+    token_estimate: number;
+    can_use: boolean;
+    message?: string | null;
+  };
+};
+
+export type ArenaPayoutDetailsConfig = {
+  positions: string[];
+  uses_arena_positions: boolean;
+  payout_details_requested: boolean;
+};
+
+export type ArenaDetail = ArenaSummary & {
+  questions?: ArenaQuestion[];
 };
 
 export type HostPlayer = {
@@ -197,8 +249,37 @@ export const hostApi = {
   async deleteArena(arenaId: string) {
     await api.delete(`/arenas/${arenaId}`);
   },
-  async createArena(payload: { arena_name: string; is_public: boolean; questions: unknown[] }) {
+  async createArena(payload: {
+    arena_name: string;
+    is_public: boolean;
+    category: string;
+    questions: ArenaCreateQuestion[];
+  }) {
     const { data } = await api.post<ArenaDetail>("/arenas", payload);
+    return data;
+  },
+  async listArenaCategories() {
+    const { data } = await api.get<ArenaCategory[]>("/categories");
+    return data;
+  },
+  async generateArenaQuestions(payload: {
+    subject: string;
+    num_questions: number;
+    difficulty: string;
+    language: string;
+  }) {
+    const { data } = await api.post<ArenaQuestion[]>(
+      "/arenas/generate/questions",
+      payload,
+    );
+    return data;
+  },
+  async previewArenaQuestions(formData: FormData) {
+    const { data } = await api.post<ArenaQuestionUploadPreview>(
+      "/arenas/questions/upload",
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } },
+    );
     return data;
   },
   async updateArena(arenaId: string, payload: Record<string, unknown>) {
@@ -238,6 +319,22 @@ export const hostApi = {
   async getArenaPayoutParticipants(arenaId: string) {
     const { data } = await api.get<ArenaPayoutParticipant[]>(
       `/arenas/${arenaId}/payout-participants`,
+    );
+    return data;
+  },
+  async getArenaPayoutDetailPositions(arenaId: string) {
+    const { data } = await api.get<ArenaPayoutDetailsConfig>(
+      `/arenas/${arenaId}/payout-detail-positions`,
+    );
+    return data;
+  },
+  async updateArenaPayoutDetailPositions(
+    arenaId: string,
+    positions: string[] | null,
+  ) {
+    const { data } = await api.put<ArenaPayoutDetailsConfig>(
+      `/arenas/${arenaId}/payout-detail-positions`,
+      { positions },
     );
     return data;
   },

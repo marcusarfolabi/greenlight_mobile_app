@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Crown, Trophy, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
+import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
 import {
   getPublicSoloArena,
   type SoloArena,
@@ -30,36 +31,54 @@ function SoloGameHeader({
   arenaName,
   playerName,
   score,
+  joinUrl,
+  soundEnabled,
+  volume,
+  onToggleSound,
+  onShare,
+  onVolumeChange,
   onExit,
 }: {
   accessCode: string;
   arenaName: string;
   playerName: string;
   score: number;
+  joinUrl: string;
+  soundEnabled: boolean;
+  volume: number;
+  onToggleSound: () => void;
+  onShare: () => void | Promise<void>;
+  onVolumeChange: (volume: number) => void;
   onExit: () => void;
 }) {
   return (
-    <header className="solo-quiz__header">
-      <div className="solo-quiz__identity">
-        <span>Solo challenge · {accessCode}</span>
-        <h1>{arenaName}</h1>
-        <p>Playing as {playerName}</p>
-      </div>
-      <div className="solo-quiz__header-actions">
-        <div className="solo-quiz__score-chip">
+    <>
+      <GuestArenaHeader
+        className="game-quiz__header solo-quiz__guest-header"
+        accessCode={accessCode}
+        joinUrl={joinUrl}
+        soundEnabled={soundEnabled}
+        soundLabel="solo game sounds"
+        onToggleSound={onToggleSound}
+        onShare={onShare}
+        onLogout={onExit}
+        logoutLabel="Exit solo game"
+        volume={volume}
+        volumeLabel="Game sound volume"
+        onVolumeChange={onVolumeChange}
+      />
+      <div className="solo-quiz__playerbar">
+        <div className="solo-quiz__identity">
+          <h1>{arenaName}</h1>
+          <p>Solo challenge · {playerName}</p>
+        </div>
+        <div className="solo-quiz__score-chip" aria-label={`Score ${score} points`}>
           <Trophy aria-hidden="true" />
           <strong>{score.toLocaleString()}</strong>
           <span>pts</span>
         </div>
-        <button
-          type="button"
-          onClick={onExit}
-          aria-label="Exit solo game"
-        >
-          <X />
-        </button>
       </div>
-    </header>
+    </>
   );
 }
 
@@ -71,16 +90,133 @@ function SoloPlayContent() {
   const [arena, setArena] = useState<SoloArena | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [joinUrl, setJoinUrl] = useState(
+    `https://greenlightquiz.com/play?access_code=${encodeURIComponent(accessCode)}`,
+  );
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [volume, setVolume] = useState(100);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(0);
+  const [visibleQuestionText, setVisibleQuestionText] = useState("");
   const [score, setScore] = useState(0);
   const [answerPoints, setAnswerPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [finished, setFinished] = useState(false);
   const questionStartedAtRef = useRef(0);
+  const answerSoundRef = useRef<HTMLAudioElement | null>(null);
+  const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
+  const finishSoundRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const lastTypingClickAtRef = useRef(0);
+  const countdownSoundPlayedRef = useRef(false);
+  const timeoutSoundPlayedRef = useRef(false);
+  const soundEnabledRef = useRef(soundEnabled);
+  const volumeRef = useRef(volume);
   const reduceMotion = useReducedMotion();
+
+  const getAudioContext = useCallback(() => {
+    if (!audioContextRef.current) {
+      audioContextRef.current = new AudioContext();
+    }
+    return audioContextRef.current;
+  }, []);
+
+  const playSound = useCallback(
+    (kind: "answer" | "countdown" | "finish") => {
+      if (!soundEnabled || volume === 0) return;
+      const soundRef =
+        kind === "answer"
+          ? answerSoundRef
+          : kind === "countdown"
+            ? countdownSoundRef
+            : finishSoundRef;
+      const path =
+        kind === "answer"
+          ? "/audios/join.mp3"
+          : kind === "countdown"
+            ? "/audios/countdown.wav"
+            : "/audios/show-game.wav";
+      if (!soundRef.current) soundRef.current = new Audio(path);
+      soundRef.current.currentTime = 0;
+      soundRef.current.volume =
+        (kind === "answer" ? 0.42 : kind === "countdown" ? 0.6 : 0.58) *
+        (volume / 100);
+      void soundRef.current.play().catch(() => undefined);
+    },
+    [soundEnabled, volume],
+  );
+
+  const playFeedbackTone = useCallback(
+    (isCorrect: boolean) => {
+      if (!soundEnabled || volume === 0) return;
+      const context = getAudioContext();
+      if (context.state === "suspended") {
+        void context.resume().catch(() => undefined);
+      }
+
+      const notes = isCorrect ? [659, 880] : [294, 220];
+      notes.forEach((frequency, index) => {
+        const startAt = context.currentTime + index * 0.11;
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = isCorrect ? "sine" : "triangle";
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        gain.gain.setValueAtTime(0.055 * (volume / 100), startAt);
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.12);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.13);
+      });
+    },
+    [getAudioContext, soundEnabled, volume],
+  );
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+    volumeRef.current = volume;
+    if (answerSoundRef.current) {
+      answerSoundRef.current.volume = 0.42 * (volume / 100);
+    }
+    if (countdownSoundRef.current) {
+      countdownSoundRef.current.volume = 0.6 * (volume / 100);
+    }
+    if (finishSoundRef.current) {
+      finishSoundRef.current.volume = 0.58 * (volume / 100);
+    }
+    if (!soundEnabled || volume === 0) {
+      answerSoundRef.current?.pause();
+      countdownSoundRef.current?.pause();
+      finishSoundRef.current?.pause();
+      void audioContextRef.current?.suspend().catch(() => undefined);
+    }
+  }, [soundEnabled, volume]);
+
+  useEffect(() => {
+    if (
+      window.location.protocol.startsWith("http") &&
+      window.location.hostname === "localhost"
+    ) {
+      queueMicrotask(() =>
+        setJoinUrl(
+          `${window.location.origin}/play?access_code=${encodeURIComponent(accessCode)}`,
+        ),
+      );
+    }
+  }, [accessCode]);
+
+  useEffect(
+    () => () => {
+      answerSoundRef.current?.pause();
+      countdownSoundRef.current?.pause();
+      finishSoundRef.current?.pause();
+      void audioContextRef.current?.close();
+      audioContextRef.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!accessCode) {
@@ -124,6 +260,61 @@ function SoloPlayContent() {
   const question = arena?.questions[questionIndex];
 
   useEffect(() => {
+    if (!question) {
+      queueMicrotask(() => setVisibleQuestionText(""));
+      return;
+    }
+    if (reduceMotion) {
+      queueMicrotask(() => setVisibleQuestionText(question.prompt_text));
+      return;
+    }
+
+    queueMicrotask(() => setVisibleQuestionText(""));
+    let characterIndex = 0;
+    const typingTimer = window.setInterval(() => {
+      characterIndex += 1;
+      setVisibleQuestionText(question.prompt_text.slice(0, characterIndex));
+
+      const now = performance.now();
+      if (
+        soundEnabledRef.current &&
+        volumeRef.current > 0 &&
+        now - lastTypingClickAtRef.current >= 85
+      ) {
+        lastTypingClickAtRef.current = now;
+        const context = getAudioContext();
+        if (context.state === "suspended") {
+          void context.resume().catch(() => undefined);
+        }
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const startAt = context.currentTime;
+        oscillator.type = "triangle";
+        oscillator.frequency.setValueAtTime(
+          1250 + (characterIndex % 3) * 90,
+          startAt,
+        );
+        oscillator.frequency.exponentialRampToValueAtTime(720, startAt + 0.025);
+        gain.gain.setValueAtTime(
+          0.018 * (volumeRef.current / 100),
+          startAt,
+        );
+        gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.03);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.03);
+      }
+
+      if (characterIndex >= question.prompt_text.length) {
+        window.clearInterval(typingTimer);
+      }
+    }, 18);
+
+    return () => window.clearInterval(typingTimer);
+  }, [getAudioContext, question, reduceMotion]);
+
+  useEffect(() => {
     if (!question || selectedAnswer !== null || timedOut || finished) return;
 
     questionStartedAtRef.current = Date.now();
@@ -139,6 +330,25 @@ function SoloPlayContent() {
     }, 250);
     return () => window.clearInterval(timer);
   }, [finished, question, questionIndex, selectedAnswer, timedOut]);
+
+  useEffect(() => {
+    if (
+      timeRemaining !== 5 ||
+      selectedAnswer !== null ||
+      timedOut ||
+      countdownSoundPlayedRef.current
+    ) {
+      return;
+    }
+    countdownSoundPlayedRef.current = true;
+    playSound("countdown");
+  }, [playSound, selectedAnswer, timeRemaining, timedOut]);
+
+  useEffect(() => {
+    if (!timedOut || timeoutSoundPlayedRef.current) return;
+    timeoutSoundPlayedRef.current = true;
+    playFeedbackTone(false);
+  }, [playFeedbackTone, timedOut]);
 
   useEffect(() => {
     if (!finished || reduceMotion) return;
@@ -157,6 +367,8 @@ function SoloPlayContent() {
       question.time_limit_seconds - timeRemaining,
     );
     const isCorrect = answerIndex === question.correct_option_index;
+    playSound("answer");
+    playFeedbackTone(isCorrect);
     if (isCorrect) {
       const timePercentage = elapsedSeconds / question.time_limit_seconds;
       const scorePercentage =
@@ -176,6 +388,7 @@ function SoloPlayContent() {
   const continueQuiz = () => {
     if (!arena || (!timedOut && selectedAnswer === null)) return;
     if (questionIndex === arena.questions.length - 1) {
+      playSound("finish");
       setFinished(true);
       return;
     }
@@ -185,6 +398,24 @@ function SoloPlayContent() {
     setAnswerPoints(0);
     setTimedOut(false);
     setTimeRemaining(arena.questions[nextIndex].time_limit_seconds);
+    countdownSoundPlayedRef.current = false;
+    timeoutSoundPlayedRef.current = false;
+  };
+
+  const shareJoinUrl = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Join my Greenlight Quiz arena",
+          text: `Join with access code ${accessCode}`,
+          url: joinUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(joinUrl);
+      }
+    } catch {
+      // Sharing can be cancelled by the user.
+    }
   };
 
   if (!accessCode) {
@@ -235,18 +466,26 @@ function SoloPlayContent() {
     );
   }
 
+  const soloHeaderProps = {
+    accessCode,
+    arenaName: arena.arena_name,
+    playerName,
+    score,
+    joinUrl,
+    soundEnabled,
+    volume,
+    onToggleSound: () => setSoundEnabled((current) => !current),
+    onShare: shareJoinUrl,
+    onVolumeChange: setVolume,
+    onExit: () => router.replace("/play"),
+  };
+
   if (finished) {
     return (
       <main className="game-quiz solo-quiz">
         <SoloBackdrop />
         <div className="game-quiz__shell">
-          <SoloGameHeader
-            accessCode={accessCode}
-            arenaName={arena.arena_name}
-            playerName={playerName}
-            score={score}
-            onExit={() => router.replace("/play")}
-          />
+          <SoloGameHeader {...soloHeaderProps} />
           <motion.section
             className="game-quiz__scoreboard solo-quiz__result"
             initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.97 }}
@@ -323,13 +562,7 @@ function SoloPlayContent() {
     <main className="game-quiz solo-quiz">
       <SoloBackdrop />
       <div className="game-quiz__shell">
-        <SoloGameHeader
-          accessCode={accessCode}
-          arenaName={arena.arena_name}
-          playerName={playerName}
-          score={score}
-          onExit={() => router.replace("/play")}
-        />
+        <SoloGameHeader {...soloHeaderProps} />
         {question && (
           <motion.section
             className="game-quiz__question solo-quiz__question"
@@ -386,12 +619,12 @@ function SoloPlayContent() {
             </div>
 
             <motion.h1
-              className="game-quiz__typed-question"
+              className="game-quiz__typed-question solo-quiz__question-text"
               initial={reduceMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: reduceMotion ? 0 : 0.08 }}
             >
-              {question.prompt_text}
+              {visibleQuestionText}
             </motion.h1>
 
             <div className="game-quiz__options">
