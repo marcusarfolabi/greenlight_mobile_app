@@ -44,19 +44,21 @@ function QuizContent() {
   const countdownSoundPlayedRef = useRef(false);
   const reduceMotion = useReducedMotion();
 
-  const playSound = useCallback((kind: "answer" | "scoreboard") => {
-    if (soundMuted) return;
-    const ref =
-      kind === "answer" ? answerSoundRef : scoreboardSoundRef;
-    if (!ref.current) {
-      ref.current = new Audio(
-        kind === "answer" ? "/audios/join.mp3" : "/audios/show-game.wav",
-      );
-    }
-    ref.current.currentTime = 0;
-    ref.current.volume = kind === "answer" ? 0.42 : 0.58;
-    void ref.current.play().catch(() => undefined);
-  }, [soundMuted]);
+  const playSound = useCallback(
+    (kind: "answer" | "scoreboard") => {
+      if (soundMuted) return;
+      const ref = kind === "answer" ? answerSoundRef : scoreboardSoundRef;
+      if (!ref.current) {
+        ref.current = new Audio(
+          kind === "answer" ? "/audios/join.mp3" : "/audios/show-game.wav",
+        );
+      }
+      ref.current.currentTime = 0;
+      ref.current.volume = kind === "answer" ? 0.42 : 0.58;
+      void ref.current.play().catch(() => undefined);
+    },
+    [soundMuted],
+  );
 
   useEffect(() => {
     if (!pin) {
@@ -72,10 +74,12 @@ function QuizContent() {
       socketRef.current = socket;
       socket.onopen = () => {
         setSocketReady(true);
-        socket.send(JSON.stringify({
-          type: "register_player",
-          payload: { player_name: playerName },
-        }));
+        socket.send(
+          JSON.stringify({
+            type: "register_player",
+            payload: { player_name: playerName },
+          }),
+        );
       };
       socket.onmessage = (event) => {
         try {
@@ -90,7 +94,10 @@ function QuizContent() {
               scoreboard?: QuizScoreboardRow[];
             };
           };
-          if (message.type === "game_state_sync" && message.payload?.current_question) {
+          if (
+            message.type === "game_state_sync" &&
+            message.payload?.current_question
+          ) {
             const index = message.payload.question_index || 0;
             const question = message.payload.current_question;
             setQuestionIndex(index);
@@ -99,7 +106,9 @@ function QuizContent() {
             setScoreboardVisible(false);
             countdownSoundPlayedRef.current = false;
             setTimeRemaining(
-              Number(message.payload.time_remaining || question.time_limit_seconds),
+              Number(
+                message.payload.time_remaining || question.time_limit_seconds,
+              ),
             );
             setCountdown(null);
           }
@@ -182,7 +191,8 @@ function QuizContent() {
     };
     connect();
     const handleVisibility = () => {
-      if (!document.hidden && socketRef.current?.readyState !== WebSocket.OPEN) connect();
+      if (!document.hidden && socketRef.current?.readyState !== WebSocket.OPEN)
+        connect();
     };
     document.addEventListener("visibilitychange", handleVisibility);
 
@@ -196,7 +206,11 @@ function QuizContent() {
 
   useEffect(() => {
     if (timeRemaining <= 0) return;
-    if (timeRemaining === 5 && !countdownSoundPlayedRef.current && !soundMuted) {
+    if (
+      timeRemaining === 5 &&
+      !countdownSoundPlayedRef.current &&
+      !soundMuted
+    ) {
       countdownSoundPlayedRef.current = true;
       if (!countdownSoundRef.current) {
         countdownSoundRef.current = new Audio("/audios/countdown.wav");
@@ -251,9 +265,7 @@ function QuizContent() {
   const question = arena?.questions?.[questionIndex] || arena?.questions?.[0];
 
   useEffect(() => {
-    const isWaiting =
-      !question &&
-      !scoreboardVisible;
+    const isWaiting = !question && !scoreboardVisible;
 
     if (!isWaiting || soundMuted) {
       waitingMusicRef.current?.pause();
@@ -278,22 +290,21 @@ function QuizContent() {
     if (selectedAnswer !== null || !question) return;
     setSelectedAnswer(optionIndex);
     playSound("answer");
-    const timeTaken = Math.max(
-      0,
-      question.time_limit_seconds - timeRemaining,
-    );
+    const timeTaken = Math.max(0, question.time_limit_seconds - timeRemaining);
     if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({
-        type: "player_answer",
-        payload: {
-          question_id: question.id,
-          answer_selected: optionIndex,
-          is_correct: optionIndex === question.correct_option_index,
-          time_taken: timeTaken,
-          question_time_limit: question.time_limit_seconds,
-          max_points: question.point_value,
-        },
-      }));
+      socketRef.current.send(
+        JSON.stringify({
+          type: "player_answer",
+          payload: {
+            question_id: question.id,
+            answer_selected: optionIndex,
+            is_correct: optionIndex === question.correct_option_index,
+            time_taken: timeTaken,
+            question_time_limit: question.time_limit_seconds,
+            max_points: question.point_value,
+          },
+        }),
+      );
     }
   };
 
@@ -369,7 +380,11 @@ function QuizContent() {
                       </span>
                       <div>
                         <strong>{row.username || "Player"}</strong>
-                        {isYou && <small><Crown /> You</small>}
+                        {isYou && (
+                          <small>
+                            <Crown /> You
+                          </small>
+                        )}
                       </div>
                       <b>{row.total_score} pts</b>
                     </motion.article>
@@ -391,20 +406,24 @@ function QuizContent() {
             </div>
             {countdown !== null ? (
               <>
-                <h1>{countdown > 0 ? `Starting in ${countdown}` : "Starting now"}</h1>
+                <h1>
+                  {countdown > 0 ? `Starting in ${countdown}` : "Starting now"}
+                </h1>
                 <p>{playerName ? `${playerName}, get ready.` : "Get ready."}</p>
               </>
             ) : (
               <>
                 <h1>Waiting for the next question</h1>
-                <p>{playerName ? `${playerName}, stay ready.` : "Stay ready."}</p>
+                <p>
+                  {playerName ? `${playerName}, stay ready.` : "Stay ready."}
+                </p>
               </>
             )}
           </div>
         ) : (
           <section className="game-quiz__question" aria-label="Live question">
             <div className="game-quiz__topline">
-              <span>Question {(questionIndex + 1) || 1}</span>
+              <span>Question {questionIndex + 1 || 1}</span>
               <strong>{question.point_value} pts</strong>
             </div>
 
@@ -413,7 +432,12 @@ function QuizContent() {
               aria-label={`${timeRemaining} seconds remaining`}
             >
               <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle className="game-quiz__timer-track" cx="60" cy="60" r="52" />
+                <circle
+                  className="game-quiz__timer-track"
+                  cx="60"
+                  cy="60"
+                  r="52"
+                />
                 <circle
                   className="game-quiz__timer-progress"
                   cx="60"

@@ -1,11 +1,18 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Pause, Play, SkipBack, SkipForward, Trophy, Users } from "lucide-react";
+import {
+  Check,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
 import { buildLobbyWebSocketUrl } from "@/app/lib/play-api";
-import { ArenaQuestionTable } from "@/app/components/common/ArenaQuestionTable";
 
 type ControlScoreboardRow = {
   player_id: number;
@@ -21,10 +28,11 @@ type ControlQuestion = NonNullable<ArenaDetail["questions"]>[number];
 
 function rankControlScoreboard(rows: ControlScoreboardRow[]) {
   return [...rows]
-    .sort((a, b) =>
-      b.total_score - a.total_score ||
-      (a.time_taken ?? Number.POSITIVE_INFINITY) -
-        (b.time_taken ?? Number.POSITIVE_INFINITY),
+    .sort(
+      (a, b) =>
+        b.total_score - a.total_score ||
+        (a.time_taken ?? Number.POSITIVE_INFINITY) -
+          (b.time_taken ?? Number.POSITIVE_INFINITY),
     )
     .map((row, index) => ({ ...row, rank: index + 1 }));
 }
@@ -50,19 +58,26 @@ function ControlContent() {
     Promise.all([
       hostApi.getArena(arenaId),
       hostApi.getArenaScoreboard(arenaId).catch(() => []),
-    ]).then(([data, rows]) => {
-      setArena(data);
-      setScoreboard(rankControlScoreboard(rows.map((row) => ({
-        player_id: row.player_id,
-        username: row.username,
-        total_score: row.total_score,
-        time_taken: null,
-        answered: false,
-        is_correct: false,
-        rank: row.rank,
-      }))));
-      return hostApi.getArenaLobby(data.access_code);
-    }).then(setLobby).catch(() => undefined);
+    ])
+      .then(([data, rows]) => {
+        setArena(data);
+        setScoreboard(
+          rankControlScoreboard(
+            rows.map((row) => ({
+              player_id: row.player_id,
+              username: row.username,
+              total_score: row.total_score,
+              time_taken: null,
+              answered: false,
+              is_correct: false,
+              rank: row.rank,
+            })),
+          ),
+        );
+        return hostApi.getArenaLobby(data.access_code);
+      })
+      .then(setLobby)
+      .catch(() => undefined);
   }, [arenaId]);
 
   useEffect(() => {
@@ -82,10 +97,12 @@ function ControlContent() {
           window.clearInterval(timer);
           setShowingQuestion(false);
           if (socketRef.current?.readyState === WebSocket.OPEN) {
-            socketRef.current.send(JSON.stringify({
-              type: "question_timeout",
-              payload: {},
-            }));
+            socketRef.current.send(
+              JSON.stringify({
+                type: "question_timeout",
+                payload: {},
+              }),
+            );
           }
         }
         return next;
@@ -100,11 +117,16 @@ function ControlContent() {
     let lobbyInterval: ReturnType<typeof setInterval> | null = null;
 
     const refreshLobby = () => {
-      hostApi.getArenaLobby(arena.access_code!).then(setLobby).catch(() => undefined);
+      hostApi
+        .getArenaLobby(arena.access_code!)
+        .then(setLobby)
+        .catch(() => undefined);
     };
     const connect = () => {
       if (!mounted || document.hidden) return;
-      const socket = new WebSocket(buildLobbyWebSocketUrl(String(arena.access_code)));
+      const socket = new WebSocket(
+        buildLobbyWebSocketUrl(String(arena.access_code)),
+      );
       socketRef.current = socket;
       socket.onopen = () => setSocketReady(true);
       socket.onclose = () => {
@@ -138,9 +160,10 @@ function ControlContent() {
             setScoreboard((current) => {
               const players = message.payload?.players || [];
               const merged = players.map((player) => {
-                const existing = current.find((row) =>
-                  row.player_id === player.id ||
-                  row.username === player.username,
+                const existing = current.find(
+                  (row) =>
+                    row.player_id === player.id ||
+                    row.username === player.username,
                 );
                 return {
                   player_id: player.id ?? existing?.player_id ?? 0,
@@ -187,42 +210,48 @@ function ControlContent() {
           if (message.type === "all_players_answered") {
             setAllAnswered(true);
             setScoreboard((current) =>
-              rankControlScoreboard((message.payload?.scoreboard || []).map((row) => {
-                const existing = current.find((entry) =>
-                  entry.player_id === row.player_id ||
-                  entry.username === row.username,
-                );
-                return {
-                  ...existing,
-                  player_id: row.player_id,
-                  username: row.username,
-                  total_score: row.total_score,
-                  time_taken: existing?.time_taken ?? null,
-                  answered: true,
-                  is_correct: existing?.is_correct ?? false,
-                  rank: row.rank,
-                };
-              })),
+              rankControlScoreboard(
+                (message.payload?.scoreboard || []).map((row) => {
+                  const existing = current.find(
+                    (entry) =>
+                      entry.player_id === row.player_id ||
+                      entry.username === row.username,
+                  );
+                  return {
+                    ...existing,
+                    player_id: row.player_id,
+                    username: row.username,
+                    total_score: row.total_score,
+                    time_taken: existing?.time_taken ?? null,
+                    answered: true,
+                    is_correct: existing?.is_correct ?? false,
+                    rank: row.rank,
+                  };
+                }),
+              ),
             );
           }
           if (message.type === "scoreboard_update") {
             setScoreboard((current) =>
-              rankControlScoreboard((message.payload?.scoreboard || []).map((row) => {
-                const existing = current.find((entry) =>
-                  entry.player_id === row.player_id ||
-                  entry.username === row.username,
-                );
-                return {
-                  ...existing,
-                  player_id: row.player_id,
-                  username: row.username,
-                  total_score: row.total_score,
-                  time_taken: existing?.time_taken ?? null,
-                  answered: existing?.answered ?? false,
-                  is_correct: existing?.is_correct ?? false,
-                  rank: row.rank,
-                };
-              })),
+              rankControlScoreboard(
+                (message.payload?.scoreboard || []).map((row) => {
+                  const existing = current.find(
+                    (entry) =>
+                      entry.player_id === row.player_id ||
+                      entry.username === row.username,
+                  );
+                  return {
+                    ...existing,
+                    player_id: row.player_id,
+                    username: row.username,
+                    total_score: row.total_score,
+                    time_taken: existing?.time_taken ?? null,
+                    answered: existing?.answered ?? false,
+                    is_correct: existing?.is_correct ?? false,
+                    rank: row.rank,
+                  };
+                }),
+              ),
             );
           }
           if (message.type === "player_score_update") {
@@ -231,7 +260,9 @@ function ControlContent() {
             setAllAnswered(false);
             setScoreboard((current) => {
               const next = [...current];
-              const index = next.findIndex((row) => row.username === playerName);
+              const index = next.findIndex(
+                (row) => row.username === playerName,
+              );
               const points = Number(message.payload?.points_earned || 0);
               const timeTaken = Number(message.payload?.time_taken || 0);
               if (index >= 0) {
@@ -289,15 +320,18 @@ function ControlContent() {
       !question ||
       countdownRemaining > 0 ||
       socketRef.current?.readyState !== WebSocket.OPEN
-    ) return false;
-    socketRef.current.send(JSON.stringify({
-      type: "question_display",
-      payload: {
-        question_index: index,
-        question,
-        total_questions: arena?.questions?.length || 0,
-      },
-    }));
+    )
+      return false;
+    socketRef.current.send(
+      JSON.stringify({
+        type: "question_display",
+        payload: {
+          question_index: index,
+          question,
+          total_questions: arena?.questions?.length || 0,
+        },
+      }),
+    );
     return true;
   };
 
@@ -362,149 +396,298 @@ function ControlContent() {
     setShowingQuestion(false);
     setQuestionTimeRemaining(0);
     if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({ type: "hide_question", payload: {} }));
+      socketRef.current.send(
+        JSON.stringify({ type: "hide_question", payload: {} }),
+      );
     }
   };
 
   const finishGame = () => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify({ type: "game_over", payload: {} }));
+      socketRef.current.send(
+        JSON.stringify({ type: "game_over", payload: {} }),
+      );
     }
   };
 
   const currentQuestion = arena?.questions?.[questionIndex];
+  const answeredCount = scoreboard.filter((row) => row.answered).length;
+  const totalPlayers = lobby?.total_players ?? scoreboard.length;
+  const answerLimit = Math.max(1, currentQuestion?.time_limit_seconds || 30);
+  const showCorrectAnswers =
+    allAnswered || !showingQuestion || questionTimeRemaining <= 0;
 
   return (
-    <main id={`arena-control-${arenaId}`} className="host-page">
+    <main
+      id={`arena-control-${arenaId}`}
+      className="host-page arena-control-page"
+    >
       <ArenaBackButton arenaId={arenaId} />
-      <header id="arena-control-header" className="host-page__header">
+      <header
+        id="arena-control-header"
+        className="host-page__header arena-control-header"
+      >
         <div>
           <h1>{arena?.arena_name || "Control room"}</h1>
-          <p>{arena ? `Lobby #${arena.access_code}` : "Manage the active arena round."}</p>
+          <p>
+            {arena
+              ? `Lobby #${arena.access_code}`
+              : "Manage the active arena round."}
+          </p>
+        </div>
+        <div className="arena-control-header__status">
+          <span className={socketReady ? "arena-control-status__live" : ""}>
+            {socketReady ? "Live" : "Reconnecting"}
+          </span>
+          <span>
+            <Users /> {totalPlayers} players
+          </span>
         </div>
       </header>
 
       {countdownRemaining > 0 ? (
-        <section id="arena-control-countdown" className="arena-control-countdown">
-          <span>Countdown</span>
-          <strong>{countdownRemaining}</strong>
-          <p>Players are moving into the quiz.</p>
+        <section
+          id="arena-control-countdown"
+          className="arena-control-countdown"
+        >
+          <div className="arena-control-countdown__backdrop" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+          <div className="arena-control-countdown__ring">
+            <strong>{countdownRemaining}</strong>
+            <span>seconds</span>
+          </div>
+          <div>
+            <span>Get ready</span>
+            <h2>The arena starts soon</h2>
+            <p>
+              {totalPlayers} player{totalPlayers === 1 ? "" : "s"} joined
+            </p>
+          </div>
         </section>
       ) : (
-        <div className="arena-control-layout">
-          <section id="arena-control-state" className="host-control">
-            <div className="host-control__round">
-              <span>Question {String(questionIndex + 1).padStart(2, "0")}</span>
-              <strong>{String(questionIndex + 1).padStart(2, "0")}</strong>
-            </div>
-            <h2>{showingQuestion ? currentQuestion?.prompt_text : "Choose a question to broadcast"}</h2>
-            <div className="arena-control-status">
-              <span className={socketReady ? "arena-control-status__live" : ""}>
-                {socketReady ? "Live" : "Reconnecting"}
+        <div className="arena-control-layout arena-control-layout--kahoot">
+          <section id="arena-control-state" className="arena-control-stage">
+            <div className="arena-control-stage__topline">
+              <span>
+                Question {String(questionIndex + 1).padStart(2, "0")} /{" "}
+                {String(arena?.questions?.length || 0).padStart(2, "0")}
               </span>
-              {showingQuestion && (
-                <span>{questionTimeRemaining}s remaining</span>
-              )}
-              {allAnswered && <span>All players answered</span>}
+              <strong>{currentQuestion?.point_value || 0} pts</strong>
             </div>
-            <div className="host-control__buttons arena-control__buttons">
-              <button type="button" disabled={!arena?.questions?.length} onClick={previousQuestion}>
-                <SkipBack /> Previous
-              </button>
-              <button type="button" disabled={!arena?.questions?.length} onClick={showQuestion}>
-                <Play /> {showingQuestion ? "Resend" : "Show"}
-              </button>
-              <button type="button" disabled={!showingQuestion} onClick={hideQuestion}>
-                <Pause /> Hide
-              </button>
-              <button
-                type="button"
-                disabled={
-                  showingQuestion && !allAnswered ||
-                  questionIndex >= (arena?.questions?.length || 1) - 1
-                }
-                onClick={nextQuestion}
-              >
-                <SkipForward /> Next
-              </button>
-            </div>
-            <div className="host-control__players">
-              <Users />
-              <span><strong>{lobby?.total_players ?? 0}</strong><small>Participants</small></span>
-            </div>
-          </section>
 
-          <section className="arena-control-questions p-2" aria-label="Arena questions">
-            <div className="arena-control-questions__heading ">
-              <div><span>Question set</span><h2>{arena?.questions?.length || 0} questions</h2></div>
-              {questionIndex === (arena?.questions?.length || 1) - 1 && (
-                <button type="button" onClick={finishGame}><Trophy /> Finish</button>
-              )}
+            <div
+              className={`arena-control-stage__timer${showingQuestion && questionTimeRemaining <= 5 ? " arena-control-stage__timer--urgent" : ""}`}
+              aria-label={`${questionTimeRemaining} seconds remaining`}
+            >
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle
+                  className="arena-control-stage__timer-track"
+                  cx="60"
+                  cy="60"
+                  r="52"
+                />
+                <circle
+                  className="arena-control-stage__timer-progress"
+                  cx="60"
+                  cy="60"
+                  r="52"
+                  style={{
+                    strokeDashoffset:
+                      326.73 *
+                      (1 -
+                        (showingQuestion ? questionTimeRemaining : 0) /
+                          answerLimit),
+                  }}
+                />
+              </svg>
+              <strong>{showingQuestion ? questionTimeRemaining : "—"}</strong>
+              <span>sec</span>
             </div>
-            {arena?.questions?.length ? (
-              <ArenaQuestionTable
-                questions={arena.questions}
-                editable={false}
-                onChange={() => undefined}
-                selectedIndex={questionIndex}
-                onSelect={(index) => {
-                  setQuestionIndex(index);
-                  setShowingQuestion(false);
-                  setAllAnswered(false);
-                  setScoreboard((current) =>
-                    current.map((row) => ({
-                      ...row,
-                      time_taken: null,
-                      answered: false,
-                      is_correct: false,
-                    })),
+
+            <h2>
+              {showingQuestion
+                ? currentQuestion?.prompt_text
+                : "Choose a question to broadcast"}
+            </h2>
+
+            {showingQuestion && currentQuestion ? (
+              <div className="arena-control-stage__answers">
+                {currentQuestion.options.map((option, index) => {
+                  const isCorrect =
+                    showCorrectAnswers &&
+                    currentQuestion.correct_option_index === index;
+                  return (
+                    <article
+                      className={`arena-control-stage__answer arena-control-stage__answer--${index % 4}${isCorrect ? " arena-control-stage__answer--correct" : ""}`}
+                      key={`${option}-${index}`}
+                    >
+                      <span>{String.fromCharCode(65 + index)}</span>
+                      <strong>{option}</strong>
+                      {isCorrect && <Check />}
+                    </article>
                   );
-                }}
-              />
+                })}
+              </div>
             ) : (
-              <article className="host-empty host-empty--compact"><p>No questions are available.</p></article>
+              <div className="arena-control-stage__idle">
+                <Play />
+                <p>Press Show to start this question</p>
+              </div>
             )}
+
+            <div className="arena-control-stage__footer">
+              <div className="arena-control-stage__answered">
+                <strong>{answeredCount}</strong>
+                <span>of {totalPlayers} answered</span>
+              </div>
+              <div className="arena-control-stage__controls">
+                <button
+                  type="button"
+                  disabled={!arena?.questions?.length}
+                  onClick={previousQuestion}
+                  aria-label="Previous question"
+                >
+                  <SkipBack /> <span>Prev</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!arena?.questions?.length}
+                  onClick={showQuestion}
+                >
+                  <Play /> <span>{showingQuestion ? "Resend" : "Show"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!showingQuestion}
+                  onClick={hideQuestion}
+                >
+                  <Pause /> <span>Hide</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    (showingQuestion && !allAnswered) ||
+                    questionIndex >= (arena?.questions?.length || 1) - 1
+                  }
+                  onClick={nextQuestion}
+                >
+                  <SkipForward /> <span>Next</span>
+                </button>
+              </div>
+            </div>
           </section>
 
-          <section className="arena-control-leaderboard" aria-label="Live leaderboard">
-            <div className="arena-control-leaderboard__heading">
-              <div><span>Live ranking</span><h2>Leaderboard</h2></div>
-              <Trophy />
-            </div>
-            {scoreboard.length > 0 ? (
-              <div className="arena-control-leaderboard__list">
-                {scoreboard.map((row) => (
-                  <article
-                    className="arena-control-leaderboard__row"
-                    key={`${row.player_id}-${row.username}`}
-                  >
-                    <strong className="arena-control-leaderboard__rank">{row.rank ?? "-"}</strong>
-                    <span className="arena-control-leaderboard__avatar">
-                      {row.username?.trim().slice(0, 1).toUpperCase() || "P"}
-                    </span>
-                    <div className="arena-control-leaderboard__player">
-                      <strong>{row.username || "Player"}</strong>
+          <aside className="arena-control-side">
+            <section
+              className="arena-control-questions"
+              aria-label="Arena questions"
+            >
+              <div className="arena-control-questions__heading">
+                {questionIndex === (arena?.questions?.length || 1) - 1 && (
+                  <button type="button" onClick={finishGame}>
+                    <Trophy /> Finish
+                  </button>
+                )}
+              </div>
+              {arena?.questions?.length ? (
+                <div className="arena-control-question-list">
+                  {arena.questions.map((question, index) => (
+                    <button
+                      type="button"
+                      key={question.id || index}
+                      className={
+                        index === questionIndex
+                          ? "arena-control-question-list__item arena-control-question-list__item--active"
+                          : "arena-control-question-list__item"
+                      }
+                      onClick={() => {
+                        setQuestionIndex(index);
+                        setShowingQuestion(false);
+                        setQuestionTimeRemaining(0);
+                        setAllAnswered(false);
+                        setScoreboard((current) =>
+                          current.map((row) => ({
+                            ...row,
+                            time_taken: null,
+                            answered: false,
+                            is_correct: false,
+                          })),
+                        );
+                      }}
+                    >
+                      <span>{String(index + 1).padStart(2, "0")}</span>
+                      <strong>{question.prompt_text}</strong>
                       <small>
-                        {row.answered
-                          ? `${row.is_correct ? "Correct" : "Answered"} · ${row.time_taken?.toFixed(1) ?? "—"}s`
-                          : "Waiting"}
+                        {question.time_limit_seconds}s · {question.point_value}{" "}
+                        pts
                       </small>
-                    </div>
-                    <b>{row.total_score} pts</b>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="arena-control-leaderboard__empty">
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <article className="host-empty host-empty--compact">
+                  <p>No questions are available.</p>
+                </article>
+              )}
+            </section>
+
+            <section
+              className="arena-control-leaderboard"
+              aria-label="Live leaderboard"
+            >
+              <div className="arena-control-leaderboard__heading">
+                <div>
+                  <span>Live ranking</span>
+                  <h2>Leaderboard</h2>
+                </div>
                 <Trophy />
-                <strong>Waiting for scores</strong>
-                <p>Players will appear here after joining or answering.</p>
               </div>
-            )}
-          </section>
+              {scoreboard.length > 0 ? (
+                <div className="arena-control-leaderboard__list">
+                  {scoreboard.slice(0, 8).map((row) => (
+                    <article
+                      className={`arena-control-leaderboard__row${row.rank === 1 ? " arena-control-leaderboard__row--leader" : ""}`}
+                      key={`${row.player_id}-${row.username}`}
+                    >
+                      <strong className="arena-control-leaderboard__rank">
+                        {row.rank ?? "-"}
+                      </strong>
+                      <span className="arena-control-leaderboard__avatar">
+                        {row.username?.trim().slice(0, 1).toUpperCase() || "P"}
+                      </span>
+                      <div className="arena-control-leaderboard__player">
+                        <strong>{row.username || "Player"}</strong>
+                        <small>
+                          {row.answered
+                            ? `${row.is_correct ? "Correct" : "Answered"} · ${row.time_taken?.toFixed(1) ?? "—"}s`
+                            : "Waiting"}
+                        </small>
+                      </div>
+                      <b>{row.total_score} pts</b>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="arena-control-leaderboard__empty">
+                  <Trophy />
+                  <strong>Waiting for scores</strong>
+                  <p>Players will appear here after joining or answering.</p>
+                </div>
+              )}
+            </section>
+          </aside>
         </div>
       )}
     </main>
   );
 }
-export default function ControlPage() { return <Suspense fallback={<main className="host-page" />}><ControlContent /></Suspense>; }
+export default function ControlPage() {
+  return (
+    <Suspense fallback={<main className="host-page" />}>
+      <ControlContent />
+    </Suspense>
+  );
+}
