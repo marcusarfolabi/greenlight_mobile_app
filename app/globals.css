@@ -6796,7 +6796,7 @@ a:focus-visible {
 }
 
 .game-quiz__header {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
   max-width: none;
   margin-bottom: 0.35rem;
   padding: 0;
@@ -7138,6 +7138,23 @@ a:focus-visible {
   align-content: center;
   gap: 0.75rem;
   text-align: center;
+}
+
+.game-quiz__waiting-avatar {
+  width: clamp(5.5rem, 24vw, 7rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid rgb(255 255 255 / 28%);
+  border-radius: 1.65rem;
+  background: rgb(255 255 255 / 8%);
+  box-shadow: 0 0 2rem color-mix(in srgb, var(--brand-primary) 38%, transparent);
+}
+
+.game-quiz__waiting-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .game-quiz__waiting h1 {
@@ -8683,6 +8700,10 @@ a:focus-visible {
 }
 
 @media (max-width: 359px) {
+  .game-quiz__header {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  }
+
   .game-lobby__header {
     grid-template-columns: 4.5rem 1fr auto;
     gap: 0.35rem;

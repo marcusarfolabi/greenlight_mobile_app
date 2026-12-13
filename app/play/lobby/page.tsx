@@ -3,9 +3,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Crown, LogOut, RefreshCw, Share2, Volume2, VolumeX, Users } from "lucide-react";
+import { Crown, RefreshCw, Users } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
-import { QRCodeSVG } from "qrcode.react";
+import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
 import {
   DICEBEAR_GAMY_STYLES,
   getAvatarUrl,
@@ -417,62 +417,19 @@ function GameLobbyContent() {
         </span>
       </div>
 
-      <div className="game-lobby__header">
-        <div className="game-lobby__qr-code">
-          <QRCodeSVG
-            value={joinUrl}
-            size={88}
-            level="H"
-            includeMargin
-            title={`Scan to join arena ${pin}`}
-          />
-        </div>
-        <div className="game-lobby__access">
-          <strong>{pin || "----"}</strong>
-          <p>Scan the QR or enter this code to join.</p>
-        </div>
-        <div className="game-lobby__header-actions"> 
-          <button
-            type="button"
-            onClick={toggleLobbySound}
-            aria-label={audioEnabled ? "Mute lobby sound" : "Play lobby sound"}
-            title={audioEnabled ? "Mute lobby sound" : "Play lobby sound"}
-          >
-            {audioEnabled ? (
-              <Volume2 size={16} aria-hidden="true" />
-            ) : (
-              <VolumeX size={16} aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={shareJoinUrl}
-            aria-label="Share game join link"
-            title="Share join link"
-          >
-            <Share2 size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={exitLobby}
-            aria-label="Log out of lobby"
-            title="Log out"
-          >
-            <LogOut size={16} aria-hidden="true" />
-          </button>
-          <label className="game-lobby__volume" title={`Lobby volume ${volume}%`}>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              value={volume}
-              onChange={(event) => setVolume(Number(event.target.value))}
-              aria-label="Lobby sound volume"
-            />
-          </label>
-        </div>
-      </div>
+      <GuestArenaHeader
+        accessCode={pin}
+        joinUrl={joinUrl}
+        soundEnabled={audioEnabled}
+        soundLabel="lobby sound"
+        logoutLabel="Log out of lobby"
+        onToggleSound={toggleLobbySound}
+        onShare={shareJoinUrl}
+        onLogout={exitLobby}
+        volume={volume}
+        volumeLabel="Lobby sound volume"
+        onVolumeChange={setVolume}
+      />
 
       <section className="game-lobby__players" aria-labelledby="lobby-title">
         <div className="game-lobby__title">

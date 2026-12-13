@@ -1,12 +1,24 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Clock3, Crown, Trophy, Volume2, VolumeX } from "lucide-react";
+import {
+  Check,
+  Clock3,
+  Crown,
+  Trophy,
+} from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
+import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
+import { DICEBEAR_GAMY_STYLES, getAvatarUrl } from "@/app/lib/game-avatar";
 import type { ArenaDetail } from "@/app/lib/host-api";
-import { buildLobbyWebSocketUrl, leaveLobby } from "@/app/lib/play-api";
+import {
+  buildLobbyWebSocketUrl,
+  leaveLobby,
+  leaveLobbyBeacon,
+} from "@/app/lib/play-api";
 import { clearArenaSessionStorage } from "@/app/lib/play";
 
 type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
@@ -25,6 +37,11 @@ function QuizContent() {
   const searchParams = useSearchParams();
   const pin = searchParams.get("access_code") || "";
   const playerName = searchParams.get("name") || "";
+  const [joinUrl, setJoinUrl] = useState(
+    `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`,
+  );
+  const [avatarStyle, setAvatarStyle] =
+    useState<(typeof DICEBEAR_GAMY_STYLES)[number]>(DICEBEAR_GAMY_STYLES[0]);
   const [arena, setArena] = useState<{
     questions: QuizQuestion[];
   } | null>(null);
@@ -44,6 +61,7 @@ function QuizContent() {
   const [visibleQuestionText, setVisibleQuestionText] = useState("");
   const [socketReady, setSocketReady] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
+  const [volume, setVolume] = useState(100);
   const [leavingArena, setLeavingArena] = useState(false);
   const [leaveError, setLeaveError] = useState("");
   const socketRef = useRef<WebSocket | null>(null);
@@ -58,11 +76,44 @@ function QuizContent() {
   const countdownSoundPlayedRef = useRef(false);
   const revealSoundPlayedRef = useRef(false);
   const soundMutedRef = useRef(soundMuted);
+  const volumeRef = useRef(volume);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     soundMutedRef.current = soundMuted;
   }, [soundMuted]);
+
+  useEffect(() => {
+    const savedStyle = localStorage.getItem(`player_avatar_style_${playerName}`);
+    const matchingStyle = DICEBEAR_GAMY_STYLES.find(
+      (style) => style === savedStyle,
+    );
+    if (matchingStyle) {
+      queueMicrotask(() => setAvatarStyle(matchingStyle));
+    }
+  }, [playerName]);
+
+  useEffect(() => {
+    volumeRef.current = volume;
+    if (answerSoundRef.current) answerSoundRef.current.volume = 0.42 * volume / 100;
+    if (scoreboardSoundRef.current) scoreboardSoundRef.current.volume = 0.58 * volume / 100;
+    if (countdownSoundRef.current) countdownSoundRef.current.volume = 0.6 * volume / 100;
+    if (revealSoundRef.current) revealSoundRef.current.volume = 0.2 * volume / 100;
+    if (waitingMusicRef.current) waitingMusicRef.current.volume = 0.08 * volume / 100;
+  }, [volume]);
+
+  useEffect(() => {
+    if (
+      window.location.protocol.startsWith("http") &&
+      window.location.hostname === "localhost"
+    ) {
+      queueMicrotask(() =>
+        setJoinUrl(
+          `${window.location.origin}/play?access_code=${encodeURIComponent(pin)}`,
+        ),
+      );
+    }
+  }, [pin]);
 
   useEffect(
     () => () => {
@@ -82,10 +133,10 @@ function QuizContent() {
         );
       }
       ref.current.currentTime = 0;
-      ref.current.volume = kind === "answer" ? 0.42 : 0.58;
+      ref.current.volume = (kind === "answer" ? 0.42 : 0.58) * volume / 100;
       void ref.current.play().catch(() => undefined);
     },
-    [soundMuted],
+    [soundMuted, volume],
   );
 
   useEffect(() => {
@@ -242,8 +293,8 @@ function QuizContent() {
               revealSoundPlayedRef.current = true;
               if (!revealSoundRef.current) {
                 revealSoundRef.current = new Audio("/audios/lobby5.mp3");
-                revealSoundRef.current.volume = 0.2;
               }
+              revealSoundRef.current.volume = 0.2 * volumeRef.current / 100;
               revealSoundRef.current.currentTime = 0;
               void revealSoundRef.current.play().catch(() => undefined);
             }
@@ -290,8 +341,8 @@ function QuizContent() {
       countdownSoundPlayedRef.current = true;
       if (!countdownSoundRef.current) {
         countdownSoundRef.current = new Audio("/audios/countdown.wav");
-        countdownSoundRef.current.volume = 0.6;
       }
+      countdownSoundRef.current.volume = 0.6 * volumeRef.current / 100;
       countdownSoundRef.current.currentTime = 0;
       void countdownSoundRef.current.play().catch(() => undefined);
     }
@@ -308,8 +359,8 @@ function QuizContent() {
             revealSoundPlayedRef.current = true;
             if (!revealSoundRef.current) {
               revealSoundRef.current = new Audio("/audios/lobby5.mp3");
-              revealSoundRef.current.volume = 0.2;
             }
+            revealSoundRef.current.volume = 0.2 * volumeRef.current / 100;
             revealSoundRef.current.currentTime = 0;
             void revealSoundRef.current.play().catch(() => undefined);
           }
@@ -390,7 +441,7 @@ function QuizContent() {
           startAt,
         );
         oscillator.frequency.exponentialRampToValueAtTime(720, startAt + 0.025);
-        volume.gain.setValueAtTime(0.018, startAt);
+        volume.gain.setValueAtTime(0.018 * volumeRef.current / 100, startAt);
         volume.gain.exponentialRampToValueAtTime(0.001, startAt + 0.03);
         oscillator.connect(volume);
         volume.connect(audioContext.destination);
@@ -417,7 +468,7 @@ function QuizContent() {
       waitingMusicRef.current = new Audio("/audios/lobby7.mp3");
       waitingMusicRef.current.loop = true;
     }
-    waitingMusicRef.current.volume = 0.08;
+    waitingMusicRef.current.volume = 0.08 * volumeRef.current / 100;
     void waitingMusicRef.current.play().catch(() => undefined);
 
     const resumeWaitingMusic = () => {
@@ -489,6 +540,54 @@ function QuizContent() {
     }
   };
 
+  const shareJoinUrl = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Join my Greenlight Quiz arena",
+          text: `Join with access code ${pin}`,
+          url: joinUrl,
+        });
+      } else {
+        await navigator.clipboard.writeText(joinUrl);
+      }
+    } catch {
+      // Sharing may be cancelled by the user.
+    }
+  };
+
+  const exitArena = async () => {
+    try {
+      const activeSession = localStorage.getItem("active_arena_session");
+      if (activeSession) {
+        const parsed = JSON.parse(activeSession) as {
+          player_id?: number | string;
+        };
+        if (parsed.player_id) {
+          await leaveLobby(pin, parsed.player_id);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to leave arena", error);
+      try {
+        const activeSession = localStorage.getItem("active_arena_session");
+        if (activeSession) {
+          const parsed = JSON.parse(activeSession) as {
+            player_id?: number | string;
+          };
+          if (parsed.player_id) leaveLobbyBeacon(pin, parsed.player_id);
+        }
+      } catch (beaconError) {
+        console.error("Could not send arena leave beacon", beaconError);
+      }
+    } finally {
+      waitingMusicRef.current?.pause();
+      socketRef.current?.close();
+      clearArenaSessionStorage();
+      router.replace("/");
+    }
+  };
+
   return (
     <main id="game-quiz" className="game-quiz">
       <div className="game-lobby__backdrop" aria-hidden="true">
@@ -503,28 +602,21 @@ function QuizContent() {
       </div>
 
       <div className="game-quiz__shell">
-        <div className="game-lobby__header game-quiz__header">
-          <div className="game-lobby__access">
-            <span>Live arena</span>
-            <strong>{pin || "----"}</strong>
-            <p>{playerName || "Arena Player"}</p>
-          </div>
-          <div className="game-lobby__header-actions">
-            <span
-              className={`game-lobby__status${socketReady ? " game-lobby__status--connected" : ""}`}
-            >
-              {socketReady ? "Connected" : "Reconnecting"}
-            </span>
-            <button
-              type="button"
-              onClick={() => setSoundMuted((current) => !current)}
-              aria-label={soundMuted ? "Unmute sounds" : "Mute sounds"}
-              title={soundMuted ? "Unmute sounds" : "Mute sounds"}
-            >
-              {soundMuted ? <VolumeX /> : <Volume2 />}
-            </button>
-          </div>
-        </div>
+        <GuestArenaHeader
+          className="game-quiz__header"
+          accessCode={pin}
+          joinUrl={joinUrl}
+          status={socketReady ? "Connected" : "Reconnecting"}
+          connected={socketReady}
+          soundEnabled={!soundMuted}
+          soundLabel="quiz sounds"
+          onToggleSound={() => setSoundMuted((current) => !current)}
+          onShare={shareJoinUrl}
+          onLogout={exitArena}
+          volume={volume}
+          volumeLabel="Quiz sound volume"
+          onVolumeChange={setVolume}
+        />
 
         {!socketReady && (
           <section className="game-quiz__reconnect" role="status">
@@ -599,9 +691,25 @@ function QuizContent() {
           </motion.section>
         ) : !question ? (
           <div className="game-quiz__waiting">
-            <div className="game-lobby__waiting-radar" aria-hidden="true">
-              <span />
-            </div>
+            <motion.div
+              className="game-quiz__waiting-avatar"
+              initial={false}
+              animate={reduceMotion ? undefined : { y: [0, -10, 0] }}
+              transition={
+                reduceMotion
+                  ? undefined
+                  : { duration: 1.8, repeat: Infinity, ease: "easeInOut" }
+              }
+            >
+              <Image
+                src={getAvatarUrl(playerName, avatarStyle)}
+                alt={`${playerName || "Arena Player"} avatar`}
+                width={112}
+                height={112}
+                unoptimized
+                loading="eager"
+              />
+            </motion.div>
             {countdown !== null ? (
               <>
                 <h1>
