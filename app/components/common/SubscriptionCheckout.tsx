@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Elements,
   PaymentElement,
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
+import { loadStripe, type Appearance } from "@stripe/stripe-js";
+import axios from "axios";
 import { ArrowLeft, CreditCard, LoaderCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -33,6 +34,45 @@ function formatPrice(amount: number, currency: string) {
   }).format(amount);
 }
 
+function getCheckoutError(error: unknown) {
+  if (axios.isAxiosError<{ detail?: unknown }>(error)) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
+      return "Payment setup timed out. Please try again.";
+    }
+    if (!error.response) {
+      return "Could not reach payment services. Check your connection and try again.";
+    }
+  }
+  return "Could not prepare checkout. Please try again.";
+}
+
+function getStripeAppearance(): Appearance | null {
+  if (typeof window === "undefined") return null;
+
+  const rootStyles = getComputedStyle(document.documentElement);
+  const bodyStyles = getComputedStyle(document.body);
+  const readColor = (name: string, fallback: string) =>
+    rootStyles.getPropertyValue(name).trim() || fallback;
+
+  return {
+    theme: "flat",
+    variables: {
+      colorPrimary: readColor("--brand-primary", "#22c55e"),
+      colorBackground: readColor("--background", "#ffffff"),
+      colorText: readColor("--foreground", "#0f172a"),
+      colorTextSecondary: readColor("--muted-foreground", "#64748b"),
+      colorTextPlaceholder: readColor("--muted-foreground", "#64748b"),
+      colorDanger: readColor("--color-destructive", "#ff0000"),
+      fontFamily: bodyStyles.fontFamily || "Rubik, sans-serif",
+      fontSizeBase: "16px",
+      spacingUnit: "4px",
+      borderRadius: "10px",
+    },
+  };
+}
+
 export function SubscriptionCheckout({
   plan,
   organizationId,
@@ -44,6 +84,7 @@ export function SubscriptionCheckout({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const appearance = useMemo(() => getStripeAppearance(), []);
 
   useEffect(() => {
     let active = true;
@@ -56,8 +97,8 @@ export function SubscriptionCheckout({
       .then((intent) => {
         if (active) setPaymentIntent(intent);
       })
-      .catch(() => {
-        if (active) setError("Could not prepare checkout. Please try again.");
+      .catch((caught) => {
+        if (active) setError(getCheckoutError(caught));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -82,10 +123,10 @@ export function SubscriptionCheckout({
     );
   }
 
-  if (loading || error || !paymentIntent) {
+  if (loading || !appearance || error || !paymentIntent) {
     return (
       <section className="billing-checkout" aria-live="polite">
-        {loading ? (
+        {loading || !appearance ? (
           <div className="host-loading">
             <LoaderCircle className="billing-spinner" aria-hidden="true" />
             Preparing secure checkout...
@@ -111,7 +152,7 @@ export function SubscriptionCheckout({
             className="billing-secondary-button"
             type="button"
             onClick={onCancel}
-            disabled={loading}
+            disabled={loading || !appearance}
           >
             <ArrowLeft aria-hidden="true" />
             Back to plans
@@ -135,13 +176,7 @@ export function SubscriptionCheckout({
         stripe={stripePromise}
         options={{
           clientSecret: paymentIntent.client_secret,
-          appearance: {
-            theme: "flat",
-            variables: {
-              colorPrimary: "#10b981",
-              colorText: "#0f172a",
-            },
-          },
+          appearance,
         }}
       >
         <PaymentForm
@@ -218,7 +253,9 @@ function PaymentForm({
 
   return (
     <form className="billing-checkout__form" onSubmit={submitPayment}>
-      <PaymentElement options={{ layout: "tabs" }} />
+      <div className="billing-checkout__payment">
+        <PaymentElement options={{ layout: "tabs" }} />
+      </div>
       <div className="billing-checkout__actions">
         <button
           className="billing-secondary-button"

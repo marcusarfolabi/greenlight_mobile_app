@@ -5384,6 +5384,13 @@ body {
   gap: 1rem;
 }
 
+.billing-checkout__payment {
+  padding: 0.8rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.85rem;
+  background: color-mix(in srgb, var(--foreground) 2%, var(--background));
+}
+
 .billing-checkout__actions {
   display: grid;
   gap: 0.6rem;

@@ -512,6 +512,7 @@ export const hostApi = {
     const { data } = await api.post<SubscriptionPaymentIntent>(
       "/subscriptions/payment-intent",
       { organization_id: organizationId, plan_id: planId },
+      { timeout: 60_000 },
     );
     return data;
   },
