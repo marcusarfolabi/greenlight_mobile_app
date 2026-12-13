@@ -67,7 +67,7 @@ function createQuestion(id: number): ArenaQuestionForm {
     options: ["", ""],
     correct_answer: "",
     correct_answers: [],
-    point_value: "10",
+    point_value: "100",
     is_ai_generated: false,
     type: "multiple_choice",
   };
