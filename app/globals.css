@@ -9938,12 +9938,22 @@ a:focus-visible {
 }
 
 .game-lobby__status {
-  margin-bottom: 0.35rem;
-  padding: 0.35rem 0.55rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  flex: 0 0 2.25rem;
+  place-items: center;
+  margin-bottom: 0;
+  padding: 0;
   border: 1px solid rgb(255 255 255 / 10%);
   border-radius: 999px;
   background: rgb(255 255 255 / 6%);
   color: #94a3b8 !important;
+}
+
+.game-lobby__status svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 .game-lobby__status--connected {

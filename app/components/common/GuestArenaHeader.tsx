@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Share2, Volume2, VolumeX } from "lucide-react";
+import { LogOut, Power, PowerOff, Share2, Volume2, VolumeX } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
 type GuestArenaHeaderProps = {
@@ -55,8 +55,15 @@ export default function GuestArenaHeader({
         {status && (
           <span
             className={`game-lobby__status${connected ? " game-lobby__status--connected" : ""}`}
+            role="status"
+            aria-label={status}
+            title={status}
           >
-            {status}
+            {connected ? (
+              <Power size={16} aria-hidden="true" />
+            ) : (
+              <PowerOff size={16} aria-hidden="true" />
+            )}
           </span>
         )}
         <button
