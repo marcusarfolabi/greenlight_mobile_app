@@ -414,8 +414,6 @@ function ControlContent() {
   const answeredCount = scoreboard.filter((row) => row.answered).length;
   const totalPlayers = lobby?.total_players ?? scoreboard.length;
   const answerLimit = Math.max(1, currentQuestion?.time_limit_seconds || 30);
-  const showCorrectAnswers =
-    allAnswered || !showingQuestion || questionTimeRemaining <= 0;
 
   return (
     <main
@@ -517,7 +515,6 @@ function ControlContent() {
               <div className="arena-control-stage__answers">
                 {currentQuestion.options.map((option, index) => {
                   const isCorrect =
-                    showCorrectAnswers &&
                     currentQuestion.correct_option_index === index;
                   return (
                     <article
@@ -526,7 +523,12 @@ function ControlContent() {
                     >
                       <span>{String.fromCharCode(65 + index)}</span>
                       <strong>{option}</strong>
-                      {isCorrect && <Check />}
+                      {isCorrect && (
+                        <div className="arena-control-stage__correct">
+                          <Check />
+                          <small>Correct</small>
+                        </div>
+                      )}
                     </article>
                   );
                 })}
