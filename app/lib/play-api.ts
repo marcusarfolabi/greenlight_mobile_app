@@ -20,9 +20,20 @@ export interface AccessCodeResult {
   arena_name: string;
   access_code: number;
   player_id: number;
+  guest_player_token?: string | null;
   player_username: string;
   organization_id: number;
   total_players: number;
+}
+
+export interface PlayerBankingDetails {
+  account_holder_name: string;
+  email: string;
+  phone_number: string;
+  routing_number: string;
+  account_number: string;
+  bank_code: string;
+  payout_method: "bank_transfer";
 }
 
 const LOBBY_HEARTBEAT_INTERVAL_MS = 20_000;
@@ -78,6 +89,7 @@ export async function validateAccessCode(
   nickname: string,
   avatarStyle: string,
   signal?: AbortSignal,
+  guestPlayerToken?: string,
 ) {
   const response = await api.post<AccessCodeResult>(
     "/arenas/validate-access-code",
@@ -85,8 +97,22 @@ export async function validateAccessCode(
       access_code: accessCode,
       player_nickname: nickname,
       avatar_style: avatarStyle,
+      guest_player_token: guestPlayerToken,
     },
     { signal },
+  );
+  return response.data;
+}
+
+export async function saveGuestPlayerBankingDetails(
+  playerId: number | string,
+  guestPlayerToken: string,
+  details: PlayerBankingDetails,
+) {
+  const response = await api.post(
+    `/arenas/players/${encodeURIComponent(playerId)}/banking/guest`,
+    details,
+    { headers: { "X-Guest-Player-Token": guestPlayerToken } },
   );
   return response.data;
 }

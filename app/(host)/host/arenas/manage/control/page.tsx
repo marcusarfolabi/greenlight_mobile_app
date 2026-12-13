@@ -13,6 +13,10 @@ import {
 } from "lucide-react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
+import {
+  ArenaFinalPodium,
+  type ArenaFinalResultRow,
+} from "@/app/components/common/ArenaFinalPodium";
 import { ArenaPlayerAvatar } from "@/app/components/common/ArenaPlayerAvatar";
 import {
   buildLobbyWebSocketUrl,
@@ -32,9 +36,14 @@ type ControlScoreboardRow = {
   answered: boolean;
   is_correct: boolean;
   rank: number | null;
+  payout_eligible?: boolean;
 };
 
 type ControlQuestion = NonNullable<ArenaDetail["questions"]>[number];
+type ArenaFinalResult = {
+  scoreboard: ArenaFinalResultRow[];
+  payout_details_requested: boolean;
+};
 
 function rankControlScoreboard(rows: ControlScoreboardRow[]) {
   return [...rows]
@@ -62,6 +71,13 @@ function ControlContent() {
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [allAnswered, setAllAnswered] = useState(false);
   const [scoreboard, setScoreboard] = useState<ControlScoreboardRow[]>([]);
+  const [finalResults, setFinalResults] = useState<ArenaFinalResult | null>(
+    null,
+  );
+  const [endArenaConfirmOpen, setEndArenaConfirmOpen] = useState(false);
+  const [endingArena, setEndingArena] = useState(false);
+  const [endArenaError, setEndArenaError] = useState("");
+  const [hostAuthorized, setHostAuthorized] = useState(false);
   const [removingPlayerId, setRemovingPlayerId] = useState<number | null>(null);
   const [removeTarget, setRemoveTarget] = useState<{
     playerId: number;
@@ -153,6 +169,7 @@ function ControlContent() {
         clearTimeout(reconnectRef.current);
         reconnectRef.current = null;
       }
+      setHostAuthorized(false);
       const socket = new WebSocket(
         buildLobbyWebSocketUrl(String(arena.access_code)),
       );
@@ -163,6 +180,20 @@ function ControlContent() {
         if (socketRef.current === socket) setSocketReady(true);
         stopHeartbeat = startLobbyHeartbeat(socket);
         if (socketRef.current === socket) stopHeartbeatRef.current = stopHeartbeat;
+        let accessToken = "";
+        try {
+          const stored = JSON.parse(localStorage.getItem("auth-storage") || "{}");
+          const candidate = stored?.state?.accessToken;
+          if (typeof candidate === "string") accessToken = candidate;
+        } catch {
+          accessToken = "";
+        }
+        socket.send(
+          JSON.stringify({
+            type: "register_host",
+            payload: { access_token: accessToken },
+          }),
+        );
       };
       socket.onclose = () => {
         stopHeartbeat?.();
@@ -195,9 +226,14 @@ function ControlContent() {
                 username: string | null;
                 avatar?: string | null;
                 total_score: number;
+                answers_correct?: number;
                 answers_total?: number;
+                accuracy_percentage?: number;
                 rank: number | null;
+                payout_eligible?: boolean;
               }>;
+              payout_details_requested?: boolean;
+              detail?: string;
               player_name?: string;
               answers_total?: number;
               time_taken?: number;
@@ -205,6 +241,45 @@ function ControlContent() {
               is_correct?: boolean;
             };
           };
+          if (message.type === "host_registered") setHostAuthorized(true);
+          if (message.type === "host_registration_failed") {
+            setHostAuthorized(false);
+            setEndArenaError(
+              message.payload?.detail || "Host authorization failed.",
+            );
+          }
+          if (message.type === "arena_end_failed") {
+            setEndingArena(false);
+            setEndArenaError(
+              message.payload?.detail || "Could not end the arena.",
+            );
+          }
+          if (
+            message.type === "arena_concluded" &&
+            message.payload?.scoreboard
+          ) {
+            mounted = false;
+            stopHeartbeat?.();
+            stopHeartbeat = null;
+            stopHeartbeatRef.current = null;
+            if (reconnectRef.current) {
+              clearTimeout(reconnectRef.current);
+              reconnectRef.current = null;
+            }
+            setFinalResults({
+              scoreboard: message.payload.scoreboard,
+              payout_details_requested: Boolean(
+                message.payload.payout_details_requested,
+              ),
+            });
+            setEndingArena(false);
+            setEndArenaConfirmOpen(false);
+            setShowingQuestion(false);
+            setQuestionTimeRemaining(0);
+            setSocketReady(false);
+            socket.close(1000, "Arena concluded");
+            return;
+          }
           if (message.type === "lobby_update" && message.payload) {
             setLobby(message.payload);
             setScoreboard((current) => {
@@ -465,9 +540,23 @@ function ControlContent() {
   };
 
   const finishGame = () => {
+    setEndArenaError("");
+    setEndArenaConfirmOpen(true);
+  };
+
+  const confirmEndArena = () => {
+    if (!hostAuthorized) {
+      setEndArenaError("Host authorization is not ready. Retry the connection.");
+      return;
+    }
     if (socketRef.current?.readyState === WebSocket.OPEN) {
+      setEndingArena(true);
       socketRef.current.send(
         JSON.stringify({ type: "game_over", payload: {} }),
+      );
+    } else {
+      setEndArenaError(
+        "The host connection is unavailable. Retry before ending.",
       );
     }
   };
@@ -539,10 +628,20 @@ function ControlContent() {
           </p>
         </div>
         <div className="arena-control-header__status">
-          <span className={socketReady ? "arena-control-status__live" : ""}>
-            {socketReady ? "Live" : "Reconnecting"}
+          <span
+            className={
+              finalResults || socketReady ? "arena-control-status__live" : ""
+            }
+          >
+            {finalResults
+              ? "Ended"
+              : socketReady
+                ? hostAuthorized
+                  ? "Live"
+                  : "Verifying host"
+                : "Reconnecting"}
           </span>
-          {!socketReady && (
+          {!socketReady && !finalResults && (
             <button
               type="button"
               className="host-primary-button"
@@ -551,13 +650,32 @@ function ControlContent() {
               Retry connection
             </button>
           )}
+          {!finalResults && (
+            <button
+              type="button"
+              className="host-danger-button"
+              onClick={finishGame}
+              disabled={!socketReady || !hostAuthorized || endingArena}
+            >
+              <Trophy />
+              {endingArena ? "Ending..." : "End arena"}
+            </button>
+          )}
           <span>
             <Users /> {totalPlayers} players
           </span>
         </div>
       </header>
 
-      {countdownRemaining > 0 ? (
+      {endArenaError && (
+        <p className="arena-control-error" role="alert">
+          {endArenaError}
+        </p>
+      )}
+
+      {finalResults ? (
+        <ArenaFinalPodium rows={finalResults.scoreboard} />
+      ) : countdownRemaining > 0 ? (
         <section
           id="arena-control-countdown"
           className="arena-control-countdown"
@@ -890,6 +1008,17 @@ function ControlContent() {
           </aside>
         </div>
       )}
+      <ConfirmModal
+        open={endArenaConfirmOpen}
+        title="End this arena?"
+        description="This will save the final rankings, show the podium to players, and close the room's active WebSocket connections."
+        confirmLabel="End arena"
+        loading={endingArena}
+        onConfirm={confirmEndArena}
+        onCancel={() => {
+          if (!endingArena) setEndArenaConfirmOpen(false);
+        }}
+      />
       <ConfirmModal
         open={removeTarget !== null}
         title="Remove player?"

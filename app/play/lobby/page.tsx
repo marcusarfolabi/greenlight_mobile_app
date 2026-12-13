@@ -186,11 +186,24 @@ function GameLobbyContent() {
         const savedStyle =
           localStorage.getItem(`player_avatar_style_${queryName}`) ||
           DICEBEAR_GAMY_STYLES[0];
+        let guestPlayerToken: string | undefined;
+        try {
+          const activeSession = localStorage.getItem("active_arena_session");
+          if (activeSession) {
+            const parsed = JSON.parse(activeSession) as {
+              guest_player_token?: string;
+            };
+            guestPlayerToken = parsed.guest_player_token;
+          }
+        } catch {
+          guestPlayerToken = undefined;
+        }
         const joined = await validateAccessCode(
           pin,
           queryName,
           savedStyle,
           requestController.signal,
+          guestPlayerToken,
         );
         if (!mounted) return;
         playerIdRef.current = String(joined.player_id);
@@ -198,6 +211,7 @@ function GameLobbyContent() {
           "active_arena_session",
           JSON.stringify({
             player_id: joined.player_id,
+            guest_player_token: joined.guest_player_token,
             player_username: joined.player_username,
             arena_id: joined.arena_id,
             joined_at: Date.now(),

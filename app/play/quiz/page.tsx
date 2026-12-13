@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -12,6 +19,10 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
 import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
+import {
+  ArenaFinalPodium,
+  type ArenaFinalResultRow,
+} from "@/app/components/common/ArenaFinalPodium";
 import { DICEBEAR_GAMY_STYLES, getAvatarUrl } from "@/app/lib/game-avatar";
 import type { ArenaDetail } from "@/app/lib/host-api";
 import {
@@ -19,21 +30,15 @@ import {
   getLobbyReconnectDelay,
   leaveLobby,
   leaveLobbyBeacon,
+  saveGuestPlayerBankingDetails,
   startLobbyHeartbeat,
+  type PlayerBankingDetails,
 } from "@/app/lib/play-api";
 import { clearArenaSessionStorage } from "@/app/lib/play";
 
 type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
 
-type QuizScoreboardRow = {
-  player_id: number;
-  username: string | null;
-  avatar?: string | null;
-  total_score: number;
-  answers_correct?: number;
-  answers_total?: number;
-  rank: number | null;
-};
+type QuizScoreboardRow = ArenaFinalResultRow;
 
 function QuizContent() {
   const router = useRouter();
@@ -53,6 +58,23 @@ function QuizContent() {
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [scoreboardVisible, setScoreboardVisible] = useState(false);
   const [scoreboard, setScoreboard] = useState<QuizScoreboardRow[]>([]);
+  const [arenaConcluded, setArenaConcluded] = useState(false);
+  const [payoutDetailsRequested, setPayoutDetailsRequested] = useState(false);
+  const [payoutFormDismissed, setPayoutFormDismissed] = useState(false);
+  const [payoutDetailsSaved, setPayoutDetailsSaved] = useState(false);
+  const [payoutSubmitting, setPayoutSubmitting] = useState(false);
+  const [payoutError, setPayoutError] = useState("");
+  const [guestPayoutTokenAvailable, setGuestPayoutTokenAvailable] =
+    useState(false);
+  const [payoutForm, setPayoutForm] = useState<PlayerBankingDetails>({
+    account_holder_name: "",
+    email: "",
+    phone_number: "",
+    routing_number: "",
+    account_number: "",
+    bank_code: "",
+    payout_method: "bank_transfer",
+  });
   const [countdown, setCountdown] = useState<number | null>(null);
   const [answerFeedback, setAnswerFeedback] = useState<{
     index: number;
@@ -156,8 +178,8 @@ function QuizContent() {
   );
 
   useEffect(() => {
-    if (!pin) {
-      router.replace("/play");
+    if (!pin || arenaConcluded) {
+      if (!pin) router.replace("/play");
       return;
     }
 
@@ -204,6 +226,7 @@ function QuizContent() {
               time_remaining?: number;
               countdown?: number;
               scoreboard?: QuizScoreboardRow[];
+              payout_details_requested?: boolean;
               player_id?: number;
               player_name?: string;
               is_correct?: boolean;
@@ -338,7 +361,43 @@ function QuizContent() {
             );
           }
           if (message.type === "arena_concluded") {
-            router.replace(`/player/rewards`);
+            mounted = false;
+            stopHeartbeat?.();
+            stopHeartbeat = null;
+            stopHeartbeatRef.current = null;
+            if (reconnectTimer) {
+              clearTimeout(reconnectTimer);
+              reconnectTimer = null;
+            }
+            const finalRows = [...(message.payload?.scoreboard || [])].sort(
+              (a, b) => (a.rank ?? 999) - (b.rank ?? 999),
+            );
+            try {
+              const activeSession = localStorage.getItem("active_arena_session");
+              const parsed = activeSession
+                ? (JSON.parse(activeSession) as {
+                    guest_player_token?: string;
+                  })
+                : null;
+              setGuestPayoutTokenAvailable(
+                Boolean(parsed?.guest_player_token),
+              );
+            } catch {
+              setGuestPayoutTokenAvailable(false);
+            }
+            setScoreboard(finalRows);
+            setArenaConcluded(true);
+            setPayoutDetailsRequested(
+              Boolean(message.payload?.payout_details_requested),
+            );
+            setPayoutFormDismissed(false);
+            setArena(null);
+            setCountdown(null);
+            setAnswerRevealVisible(true);
+            setScoreboardVisible(true);
+            setTimeRemaining(0);
+            setSocketReady(false);
+            socket.close(1000, "Arena concluded");
           }
         } catch {
           // Ignore malformed websocket events.
@@ -375,7 +434,7 @@ function QuizContent() {
       socketRef.current?.close();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [pin, playerName, router, reconnectAttempt]);
+  }, [arenaConcluded, pin, playerName, router, reconnectAttempt]);
 
   useEffect(() => {
     if (timeRemaining <= 0) return;
@@ -574,6 +633,79 @@ function QuizContent() {
     }
   };
 
+  const hasPayoutEligibility = scoreboard.some(
+    (row) =>
+      row.username?.toLowerCase() === playerName.toLowerCase() &&
+      row.payout_eligible,
+  );
+
+  const handleSavePayoutDetails = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    setPayoutError("");
+    let playerId: number | string | undefined;
+    let guestPlayerToken: string | undefined;
+    try {
+      const activeSession = localStorage.getItem("active_arena_session");
+      if (activeSession) {
+        const parsed = JSON.parse(activeSession) as {
+          player_id?: number | string;
+          guest_player_token?: string;
+        };
+        playerId = parsed.player_id;
+        guestPlayerToken = parsed.guest_player_token;
+      }
+    } catch (error) {
+      console.error("Could not read the guest player session", error);
+    }
+
+    if (!playerId || !guestPlayerToken) {
+      setPayoutError(
+        "This guest session cannot be securely verified. Please contact the host.",
+      );
+      return;
+    }
+
+    const details = {
+      ...payoutForm,
+      account_holder_name: payoutForm.account_holder_name.trim(),
+      email: payoutForm.email.trim(),
+      phone_number: payoutForm.phone_number.trim(),
+      routing_number: payoutForm.routing_number.trim(),
+      account_number: payoutForm.account_number.trim(),
+      bank_code: payoutForm.bank_code.trim(),
+    };
+    if (
+      !details.account_holder_name ||
+      !details.email ||
+      !details.phone_number ||
+      !details.routing_number ||
+      !details.account_number ||
+      !details.bank_code
+    ) {
+      setPayoutError("Complete all banking fields before submitting.");
+      return;
+    }
+
+    setPayoutSubmitting(true);
+    try {
+      await saveGuestPlayerBankingDetails(
+        playerId,
+        guestPlayerToken,
+        details,
+      );
+      setPayoutDetailsSaved(true);
+    } catch (error) {
+      console.error("Failed to save guest payout details", error);
+      setPayoutError(
+        "We could not save your details. Check your connection and try again.",
+      );
+    } finally {
+      setPayoutSubmitting(false);
+    }
+  };
+
   const shareJoinUrl = async () => {
     try {
       if (navigator.share) {
@@ -640,8 +772,14 @@ function QuizContent() {
           className="game-quiz__header"
           accessCode={pin}
           joinUrl={joinUrl}
-          status={socketReady ? "Connected" : "Reconnecting"}
-          connected={socketReady}
+          status={
+            arenaConcluded
+              ? "Arena ended"
+              : socketReady
+                ? "Connected"
+                : "Reconnecting"
+          }
+          connected={socketReady || arenaConcluded}
           soundEnabled={!soundMuted}
           soundLabel="quiz sounds"
           onToggleSound={() => setSoundMuted((current) => !current)}
@@ -652,7 +790,7 @@ function QuizContent() {
           onVolumeChange={setVolume}
         />
 
-        {!socketReady && (
+        {!socketReady && !arenaConcluded && (
           <section className="game-quiz__reconnect" role="status">
             <div>
               <strong>Can’t connect to the host</strong>
@@ -678,19 +816,23 @@ function QuizContent() {
         {scoreboardVisible ? (
           <motion.section
             className="game-quiz__scoreboard"
-            aria-label="Live leaderboard"
+            aria-label={arenaConcluded ? "Final arena results" : "Live leaderboard"}
             initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
           >
-            <div className="game-quiz__scoreboard-heading">
-              <Trophy />
-              <div>
-                <span>Round complete</span>
-                <h1>Leaderboard</h1>
-              </div>
-            </div>
-            {scoreboard.length ? (
-              <div className="game-quiz__scoreboard-list">
+            {arenaConcluded ? (
+              <ArenaFinalPodium rows={scoreboard} />
+            ) : (
+              <>
+                <div className="game-quiz__scoreboard-heading">
+                  <Trophy />
+                  <div>
+                    <span>Round complete</span>
+                    <h1>Leaderboard</h1>
+                  </div>
+                </div>
+                {scoreboard.length ? (
+                  <div className="game-quiz__scoreboard-list">
                 {scoreboard.map((row, index) => {
                   const isYou =
                     row.username?.toLowerCase() === playerName.toLowerCase();
@@ -764,14 +906,152 @@ function QuizContent() {
                     </motion.article>
                   );
                 })}
-              </div>
-            ) : (
-              <div className="game-quiz__scoreboard-empty">
-                <Clock3 />
-                <strong>Calculating scores</strong>
-                <p>The next ranking will appear here shortly.</p>
-              </div>
+                  </div>
+                ) : (
+                  <div className="game-quiz__scoreboard-empty">
+                    <Clock3 />
+                    <strong>Calculating scores</strong>
+                    <p>The next ranking will appear here shortly.</p>
+                  </div>
+                )}
+              </>
             )}
+            {arenaConcluded &&
+              payoutDetailsRequested &&
+              hasPayoutEligibility &&
+              (payoutDetailsSaved ? (
+                <section className="arena-payout-request" role="status">
+                  <h2>Bank details saved</h2>
+                  <p>
+                    Your host will decide any payout amount. No amount is
+                    calculated by the app.
+                  </p>
+                </section>
+              ) : payoutFormDismissed ? null : guestPayoutTokenAvailable ? (
+                <section className="arena-payout-request">
+                  <h2>Submit payout details</h2>
+                  <p>
+                    Your placement qualifies for payout details. Your host
+                    decides the payout amount; the platform does not calculate
+                    one.
+                  </p>
+                  <form
+                    className="arena-payout-form"
+                    onSubmit={handleSavePayoutDetails}
+                  >
+                    <label>
+                      Account holder name
+                      <input
+                        autoComplete="name"
+                        required
+                        value={payoutForm.account_holder_name}
+                        onChange={(event) =>
+                          setPayoutForm((current) => ({
+                            ...current,
+                            account_holder_name: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Email
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={payoutForm.email}
+                        onChange={(event) =>
+                          setPayoutForm((current) => ({
+                            ...current,
+                            email: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Phone number
+                      <input
+                        type="tel"
+                        autoComplete="tel"
+                        required
+                        value={payoutForm.phone_number}
+                        onChange={(event) =>
+                          setPayoutForm((current) => ({
+                            ...current,
+                            phone_number: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Bank name or code
+                      <input
+                        required
+                        value={payoutForm.bank_code}
+                        onChange={(event) =>
+                          setPayoutForm((current) => ({
+                            ...current,
+                            bank_code: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Routing number
+                      <input
+                        autoComplete="off"
+                        required
+                        value={payoutForm.routing_number}
+                        onChange={(event) =>
+                          setPayoutForm((current) => ({
+                            ...current,
+                            routing_number: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      Account number
+                      <input
+                        autoComplete="off"
+                        required
+                        value={payoutForm.account_number}
+                        onChange={(event) =>
+                          setPayoutForm((current) => ({
+                            ...current,
+                            account_number: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    {payoutError && (
+                      <p className="arena-payout-request__error" role="alert">
+                        {payoutError}
+                      </p>
+                    )}
+                    <div className="arena-payout-form__actions">
+                      <button
+                        type="button"
+                        disabled={payoutSubmitting}
+                        onClick={() => setPayoutFormDismissed(true)}
+                      >
+                        Skip
+                      </button>
+                      <button type="submit" disabled={payoutSubmitting}>
+                        {payoutSubmitting ? "Saving..." : "Save details"}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              ) : (
+                <section className="arena-payout-request" role="status">
+                  <h2>Contact the host</h2>
+                  <p>
+                    This browser no longer has the secure guest session needed
+                    to submit banking details.
+                  </p>
+                </section>
+              ))}
           </motion.section>
         ) : !question ? (
           <div className="game-quiz__waiting">

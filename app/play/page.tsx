@@ -110,6 +110,18 @@ function PlayEntryContent() {
 
     setIsJoining(true);
     setError("");
+    let existingGuestPlayerToken: string | undefined;
+    try {
+      const activeSession = localStorage.getItem("active_arena_session");
+      if (activeSession) {
+        const parsed = JSON.parse(activeSession) as {
+          guest_player_token?: string;
+        };
+        existingGuestPlayerToken = parsed.guest_player_token;
+      }
+    } catch {
+      existingGuestPlayerToken = undefined;
+    }
     clearArenaSessionStorage();
 
     const selectedName = nickname.trim() || generateNickname();
@@ -118,12 +130,15 @@ function PlayEntryContent() {
         pin,
         selectedName,
         avatarStyle,
+        undefined,
+        existingGuestPlayerToken,
       );
 
       localStorage.setItem(
         "active_arena_session",
         JSON.stringify({
           player_id: result.player_id,
+          guest_player_token: result.guest_player_token,
           player_username: result.player_username,
           arena_id: result.arena_id,
           joined_at: Date.now(),
