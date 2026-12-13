@@ -1738,11 +1738,19 @@ body {
   height: 2.5rem;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
   background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
   color: var(--brand-primary);
   font-size: 0.78rem;
   font-weight: 950;
+}
+
+.arena-player-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .arena-lobby-player > div {
@@ -2599,11 +2607,27 @@ body {
   height: 2.25rem;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
   background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
   color: var(--brand-primary);
   font-size: 0.75rem;
   font-weight: 900;
+}
+
+.host-player-row--leaderboard {
+  grid-template-columns: 1.75rem 2.25rem minmax(0, 1fr) auto;
+}
+
+.host-player-row__rank {
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--hover-subtle);
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
 }
 
 .host-player-row div {
@@ -3155,6 +3179,7 @@ body {
   height: 2.25rem;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
   background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
   color: var(--brand-primary);
@@ -3182,6 +3207,32 @@ body {
 .arena-control-leaderboard__player small {
   color: var(--muted-foreground);
   font-size: 0.58rem;
+}
+
+.arena-control-leaderboard__player .arena-control-leaderboard__answers {
+  color: var(--brand-primary);
+  font-weight: 800;
+}
+
+.arena-control-leaderboard__score-progress {
+  height: 0.32rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.arena-control-leaderboard__score-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-primary), var(--brand-leaf));
+  transition: width 700ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-control-leaderboard__score-progress > span {
+    transition: none;
+  }
 }
 
 .arena-control-leaderboard__row > b {
@@ -7315,6 +7366,7 @@ a:focus-visible {
   height: 2.75rem;
   display: grid;
   place-items: center;
+  overflow: hidden;
   border: 1px solid rgb(255 255 255 / 12%);
   border-radius: 50%;
   background: var(--brand-primary);
@@ -7323,24 +7375,31 @@ a:focus-visible {
   font-weight: 950;
 }
 
-.game-quiz__scoreboard-row > div {
-  min-width: 0;
-  display: grid;
-  gap: 0.12rem;
+.game-quiz__avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.game-quiz__scoreboard-row > div > strong,
-.game-quiz__scoreboard-row > div > small {
+.game-quiz__scoreboard-player {
+  min-width: 0;
+  display: grid;
+  gap: 0.22rem;
+}
+
+.game-quiz__scoreboard-player > strong,
+.game-quiz__scoreboard-player > small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.game-quiz__scoreboard-row > div > strong {
+.game-quiz__scoreboard-player > strong {
   font-size: 0.78rem;
 }
 
-.game-quiz__scoreboard-row > div > small {
+.game-quiz__scoreboard-player > small {
   display: flex;
   align-items: center;
   gap: 0.2rem;
@@ -7348,15 +7407,44 @@ a:focus-visible {
   font-size: 0.58rem;
 }
 
-.game-quiz__scoreboard-row > div > small svg {
+.game-quiz__scoreboard-player > small svg {
   width: 0.65rem;
   height: 0.65rem;
 }
 
-.game-quiz__scoreboard-row > b {
+.game-quiz__score-progress {
+  height: 0.32rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.game-quiz__score-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--brand-primary), var(--brand-leaf));
+  box-shadow: 0 0 0.75rem color-mix(in srgb, var(--brand-leaf) 45%, transparent);
+}
+
+.game-quiz__scoreboard-points {
+  display: grid;
+  justify-items: end;
+  gap: 0.08rem;
+}
+
+.game-quiz__scoreboard-points > b {
   color: var(--brand-leaf);
   font-size: 0.78rem;
   white-space: nowrap;
+}
+
+.game-quiz__scoreboard-points > span {
+  color: #94a3b8;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .game-quiz__scoreboard-empty {

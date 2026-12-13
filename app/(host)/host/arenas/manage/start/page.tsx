@@ -10,6 +10,7 @@ import {
   startLobbyHeartbeat,
 } from "@/app/lib/play-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
+import { ArenaPlayerAvatar } from "@/app/components/common/ArenaPlayerAvatar";
 import { ArenaSelect } from "@/app/components/common/ArenaSelect";
 
 function StartContent() {
@@ -217,9 +218,11 @@ function StartContent() {
             <div className="arena-lobby-participants__list">
               {lobby.players.map((player, index) => (
                 <article className="arena-lobby-player" key={player.id ?? `${player.username}-${index}`}>
-                  <span className="arena-lobby-player__avatar">
-                    {player.username?.trim().slice(0, 1).toUpperCase() || "P"}
-                  </span>
+                  <ArenaPlayerAvatar
+                    className="arena-lobby-player__avatar"
+                    name={player.username}
+                    avatar={player.avatar}
+                  />
                   <div>
                     <strong>{player.username || `Player ${index + 1}`}</strong>
                     <small>Joined {formatJoinTime(player.joined_at)}</small>

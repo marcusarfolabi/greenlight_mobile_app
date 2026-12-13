@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { hostApi, type ArenaDetail, type ArenaLobby } from "@/app/lib/host-api";
 import { ArenaBackButton } from "@/app/components/common/ArenaBackButton";
+import { ArenaPlayerAvatar } from "@/app/components/common/ArenaPlayerAvatar";
 import {
   buildLobbyWebSocketUrl,
   getLobbyReconnectDelay,
@@ -24,7 +25,9 @@ import { ConfirmModal } from "@/app/components/common/ConfirmModal";
 type ControlScoreboardRow = {
   player_id: number;
   username: string | null;
+  avatar?: string | null;
   total_score: number;
+  answers_total: number;
   time_taken: number | null;
   answered: boolean;
   is_correct: boolean;
@@ -81,7 +84,9 @@ function ControlContent() {
             rows.map((row) => ({
               player_id: row.player_id,
               username: row.username,
+              avatar: row.avatar,
               total_score: row.total_score,
+              answers_total: row.answers_total,
               time_taken: null,
               answered: false,
               is_correct: false,
@@ -188,10 +193,13 @@ function ControlContent() {
               scoreboard?: Array<{
                 player_id: number;
                 username: string | null;
+                avatar?: string | null;
                 total_score: number;
+                answers_total?: number;
                 rank: number | null;
               }>;
               player_name?: string;
+              answers_total?: number;
               time_taken?: number;
               points_earned?: number;
               is_correct?: boolean;
@@ -210,7 +218,9 @@ function ControlContent() {
                 return {
                   player_id: player.id ?? existing?.player_id ?? 0,
                   username: player.username,
+                  avatar: player.avatar ?? existing?.avatar ?? null,
                   total_score: existing?.total_score ?? 0,
+                  answers_total: existing?.answers_total ?? 0,
                   time_taken: existing?.time_taken ?? null,
                   answered: existing?.answered ?? false,
                   is_correct: existing?.is_correct ?? false,
@@ -263,7 +273,10 @@ function ControlContent() {
                     ...existing,
                     player_id: row.player_id,
                     username: row.username,
+                    avatar: row.avatar ?? existing?.avatar ?? null,
                     total_score: row.total_score,
+                    answers_total:
+                      row.answers_total ?? existing?.answers_total ?? 0,
                     time_taken: existing?.time_taken ?? null,
                     answered: true,
                     is_correct: existing?.is_correct ?? false,
@@ -286,7 +299,10 @@ function ControlContent() {
                     ...existing,
                     player_id: row.player_id,
                     username: row.username,
+                    avatar: row.avatar ?? existing?.avatar ?? null,
                     total_score: row.total_score,
+                    answers_total:
+                      row.answers_total ?? existing?.answers_total ?? 0,
                     time_taken: existing?.time_taken ?? null,
                     answered: existing?.answered ?? false,
                     is_correct: existing?.is_correct ?? false,
@@ -314,12 +330,16 @@ function ControlContent() {
                   time_taken: timeTaken,
                   answered: true,
                   is_correct: Boolean(message.payload?.is_correct),
+                  answers_total:
+                    message.payload?.answers_total ??
+                    next[index].answers_total + (next[index].answered ? 0 : 1),
                 };
               } else {
                 next.push({
                   player_id: 0,
                   username: playerName,
                   total_score: points,
+                  answers_total: message.payload?.answers_total ?? 1,
                   time_taken: timeTaken,
                   answered: true,
                   is_correct: Boolean(message.payload?.is_correct),
@@ -495,6 +515,10 @@ function ControlContent() {
   const answeredCount = scoreboard.filter((row) => row.answered).length;
   const totalPlayers = lobby?.total_players ?? scoreboard.length;
   const answerLimit = Math.max(1, currentQuestion?.time_limit_seconds || 30);
+  const highestScore = Math.max(
+    0,
+    ...scoreboard.map((row) => row.total_score),
+  );
 
   return (
     <main
@@ -744,10 +768,11 @@ function ControlContent() {
                       className="arena-control-participants__row"
                       key={player.id ?? player.username}
                     >
-                      <span className="arena-control-leaderboard__avatar">
-                        {player.username?.trim().slice(0, 1).toUpperCase() ||
-                          "P"}
-                      </span>
+                      <ArenaPlayerAvatar
+                        className="arena-control-leaderboard__avatar"
+                        name={player.username}
+                        avatar={player.avatar}
+                      />
                       <strong>{player.username || "Player"}</strong>
                       {player.id && (
                         <button
@@ -791,42 +816,68 @@ function ControlContent() {
               </div>
               {scoreboard.length > 0 ? (
                 <div className="arena-control-leaderboard__list">
-                  {scoreboard.slice(0, 8).map((row) => (
-                    <article
-                      className={`arena-control-leaderboard__row${row.rank === 1 ? " arena-control-leaderboard__row--leader" : ""}`}
-                      key={`${row.player_id}-${row.username}`}
-                    >
-                      <strong className="arena-control-leaderboard__rank">
-                        {row.rank ?? "-"}
-                      </strong>
-                      <span className="arena-control-leaderboard__avatar">
-                        {row.username?.trim().slice(0, 1).toUpperCase() || "P"}
-                      </span>
-                      <div className="arena-control-leaderboard__player">
-                        <strong>{row.username || "Player"}</strong>
-                        <small>
-                          {row.answered
-                            ? `${row.is_correct ? "Correct" : "Answered"} · ${row.time_taken?.toFixed(1) ?? "—"}s`
-                            : "Waiting"}
-                        </small>
-                      </div>
-                      <b>{row.total_score} pts</b>
-                      {row.player_id > 0 && (
-                        <button
-                          type="button"
-                          className="arena-control-leaderboard__remove"
-                          disabled={removingPlayerId === row.player_id}
-                          onClick={() =>
-                            requestRemovePlayer(row.player_id, row.username)
-                          }
-                          aria-label={`Remove ${row.username || "player"}`}
-                          title={`Remove ${row.username || "player"}`}
-                        >
-                          <Trash2 />
-                        </button>
-                      )}
-                    </article>
-                  ))}
+                  {scoreboard.slice(0, 8).map((row) => {
+                    const scoreProgress =
+                      highestScore > 0
+                        ? Math.min(
+                            (Math.max(0, row.total_score) / highestScore) * 100,
+                            100,
+                          )
+                        : 0;
+                    return (
+                      <article
+                        className={`arena-control-leaderboard__row${row.rank === 1 ? " arena-control-leaderboard__row--leader" : ""}`}
+                        key={`${row.player_id}-${row.username}`}
+                      >
+                        <strong className="arena-control-leaderboard__rank">
+                          {row.rank ?? "-"}
+                        </strong>
+                        <ArenaPlayerAvatar
+                          className="arena-control-leaderboard__avatar"
+                          name={row.username}
+                          avatar={row.avatar}
+                        />
+                        <div className="arena-control-leaderboard__player">
+                          <strong>{row.username || "Player"}</strong>
+                          <small className="arena-control-leaderboard__answers">
+                            {arena?.questions?.length
+                              ? `${row.answers_total}/${arena.questions.length} answered · ${Math.max(arena.questions.length - row.answers_total, 0)} left`
+                              : `${row.answers_total} answered`}
+                          </small>
+                          <small>
+                            {row.answered
+                              ? `${row.is_correct ? "Correct" : "Answered"} · ${row.time_taken?.toFixed(1) ?? "—"}s`
+                              : "Waiting"}
+                          </small>
+                          <div
+                            className="arena-control-leaderboard__score-progress"
+                            role="progressbar"
+                            aria-label={`${row.username || "Player"} score relative to the leader`}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.round(scoreProgress)}
+                          >
+                            <span style={{ width: `${scoreProgress}%` }} />
+                          </div>
+                        </div>
+                        <b>{row.total_score} pts</b>
+                        {row.player_id > 0 && (
+                          <button
+                            type="button"
+                            className="arena-control-leaderboard__remove"
+                            disabled={removingPlayerId === row.player_id}
+                            onClick={() =>
+                              requestRemovePlayer(row.player_id, row.username)
+                            }
+                            aria-label={`Remove ${row.username || "player"}`}
+                            title={`Remove ${row.username || "player"}`}
+                          >
+                            <Trash2 />
+                          </button>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="arena-control-leaderboard__empty">

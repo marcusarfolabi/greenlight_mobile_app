@@ -28,6 +28,7 @@ type QuizQuestion = NonNullable<ArenaDetail["questions"]>[number];
 type QuizScoreboardRow = {
   player_id: number;
   username: string | null;
+  avatar?: string | null;
   total_score: number;
   answers_correct?: number;
   answers_total?: number;
@@ -394,22 +395,6 @@ function QuizContent() {
     const timer = window.setInterval(() => {
       setTimeRemaining((current) => {
         const next = Math.max(0, current - 1);
-        if (next === 0) {
-          setAnswerRevealVisible(true);
-          setScoreboardVisible(true);
-          if (
-            !soundMuted &&
-            !revealSoundPlayedRef.current
-          ) {
-            revealSoundPlayedRef.current = true;
-            if (!revealSoundRef.current) {
-              revealSoundRef.current = new Audio("/audios/lobby5.mp3");
-            }
-            revealSoundRef.current.volume = 0.2 * volumeRef.current / 100;
-            revealSoundRef.current.currentTime = 0;
-            void revealSoundRef.current.play().catch(() => undefined);
-          }
-        }
         return next;
       });
     }, 1000);
@@ -450,6 +435,10 @@ function QuizContent() {
   }, [playSound, reduceMotion, scoreboardVisible]);
 
   const question = arena?.questions?.[questionIndex] || arena?.questions?.[0];
+  const highestScore = Math.max(
+    0,
+    ...scoreboard.map((row) => row.total_score),
+  );
 
   useEffect(() => {
     if (!question) {
@@ -705,6 +694,14 @@ function QuizContent() {
                 {scoreboard.map((row, index) => {
                   const isYou =
                     row.username?.toLowerCase() === playerName.toLowerCase();
+                  const playerAvatarStyle =
+                    DICEBEAR_GAMY_STYLES.find(
+                      (style) => style === row.avatar,
+                    ) ?? (isYou ? avatarStyle : null);
+                  const scoreProgress =
+                    highestScore > 0
+                      ? Math.min((Math.max(0, row.total_score) / highestScore) * 100, 100)
+                      : 0;
                   return (
                     <motion.article
                       key={`${row.player_id}-${row.username}`}
@@ -716,18 +713,54 @@ function QuizContent() {
                       <strong className="game-quiz__rank">
                         {row.rank ?? index + 1}
                       </strong>
-                      <span className="game-quiz__avatar">
-                        {row.username?.trim().slice(0, 1).toUpperCase() || "P"}
-                      </span>
-                      <div>
+                      {playerAvatarStyle ? (
+                        <div className="game-quiz__avatar">
+                          <Image
+                            src={getAvatarUrl(
+                              row.username || playerName || "Player",
+                              playerAvatarStyle,
+                            )}
+                            alt={`${row.username || "Player"} avatar`}
+                            width={44}
+                            height={44}
+                            unoptimized
+                          />
+                        </div>
+                      ) : (
+                        <span className="game-quiz__avatar">
+                          {row.username?.trim().slice(0, 1).toUpperCase() || "P"}
+                        </span>
+                      )}
+                      <div className="game-quiz__scoreboard-player">
                         <strong>{row.username || "Player"}</strong>
                         {isYou && (
                           <small>
                             <Crown /> You
                           </small>
                         )}
+                        <div
+                          className="game-quiz__score-progress"
+                          role="progressbar"
+                          aria-label={`${row.username || "Player"} score relative to the leader`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={Math.round(scoreProgress)}
+                        >
+                          <motion.span
+                            initial={reduceMotion ? false : { width: 0 }}
+                            animate={{ width: `${scoreProgress}%` }}
+                            transition={{
+                              duration: reduceMotion ? 0 : 0.75,
+                              delay: reduceMotion ? 0 : index * 0.06,
+                              ease: "easeOut",
+                            }}
+                          />
+                        </div>
                       </div>
-                      <b>{row.total_score} pts</b>
+                      <div className="game-quiz__scoreboard-points">
+                        <b>{row.total_score.toLocaleString()}</b>
+                        <span>pts</span>
+                      </div>
                     </motion.article>
                   );
                 })}

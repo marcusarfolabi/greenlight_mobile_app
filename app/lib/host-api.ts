@@ -35,6 +35,7 @@ export type ArenaDetail = ArenaSummary & {
 export type HostPlayer = {
   id: number;
   username: string;
+  avatar?: string | null;
   arena_name?: string;
   arena_id?: string;
   score?: number;
@@ -48,6 +49,7 @@ export type HostPlayer = {
 export type ArenaScoreboardEntry = {
   player_id: number;
   username: string | null;
+  avatar?: string | null;
   total_score: number;
   answers_correct: number;
   answers_total: number;
