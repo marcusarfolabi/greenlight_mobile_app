@@ -52,7 +52,7 @@ export default function GuestArenaHeader({
         <p>Scan or enter code to join.</p>
       </div>
       <div className="game-lobby__header-actions">
-        {status && (
+        {/* {status && (
           <span
             className={`game-lobby__status${connected ? " game-lobby__status--connected" : ""}`}
             role="status"
@@ -65,7 +65,7 @@ export default function GuestArenaHeader({
               <PowerOff size={16} aria-hidden="true" />
             )}
           </span>
-        )}
+        )} */}
         <button
           type="button"
           onClick={onToggleSound}
