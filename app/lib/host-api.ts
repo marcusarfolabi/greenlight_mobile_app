@@ -149,6 +149,61 @@ export type SubscriptionPaymentIntent = {
   currency: string;
 };
 
+export type WalletTransaction = {
+  id: number;
+  amount: number;
+  type: string;
+  description: string | null;
+  status: string;
+  stripe_reference: string | null;
+  created_at: string;
+};
+
+export type WalletSummary = {
+  balance: number;
+  total_spent: number;
+  pending_withheld: number;
+  currency: string;
+  minor_unit_exponent: number;
+  offset: number;
+  limit: number;
+  has_more: boolean;
+  transactions: WalletTransaction[];
+};
+
+export type WalletTopUpIntent = SubscriptionPaymentIntent;
+
+export type WalletTopUpConfirmation = {
+  success: boolean;
+  message: string;
+  balance: number;
+};
+
+export type TokenUsageSummary = {
+  total_tokens: number;
+  used_tokens: number;
+  remaining_tokens: number;
+  plan_name: string;
+  plan_type: string;
+  has_tokens: boolean;
+};
+
+export type TokenPurchaseQuote = {
+  token_amount: number;
+  cost: number;
+  currency: string;
+};
+
+export type TokenPurchaseResult = {
+  success: boolean;
+  message: string;
+  tokens_purchased: number;
+  total_tokens: number;
+  wallet_balance_remaining: number;
+  cost_charged: number;
+  currency: string;
+};
+
 export type SubscriptionActivation = {
   access_token: string;
 };
@@ -473,9 +528,42 @@ export const hostApi = {
     return data;
   },
   async getWallet(offset = 0, limit = 10) {
-    const { data } = await api.get<Record<string, unknown>>("/organization/wallet", {
+    const { data } = await api.get<WalletSummary>("/organization/wallet", {
       params: { offset, limit },
     });
+    return data;
+  },
+  async createWalletTopUp(amount: number) {
+    const { data } = await api.post<WalletTopUpIntent>(
+      "/organization/wallet/top-up",
+      { amount },
+      { timeout: 60_000 },
+    );
+    return data;
+  },
+  async confirmWalletTopUp(paymentIntentId: string) {
+    const { data } = await api.post<WalletTopUpConfirmation>(
+      "/organization/wallet/confirm-topup",
+      { payment_intent_id: paymentIntentId },
+    );
+    return data;
+  },
+  async getTokenUsage() {
+    const { data } = await api.get<TokenUsageSummary>("/arenas/tokens/usage");
+    return data;
+  },
+  async getTokenPurchaseQuote(tokenAmount: number) {
+    const { data } = await api.get<TokenPurchaseQuote>(
+      "/subscriptions/buy-tokens/quote",
+      { params: { token_amount: tokenAmount } },
+    );
+    return data;
+  },
+  async buyTokens(tokenAmount: number) {
+    const { data } = await api.post<TokenPurchaseResult>(
+      "/subscriptions/buy-tokens",
+      { token_amount: tokenAmount },
+    );
     return data;
   },
   async getSubscriptionPlans() {
