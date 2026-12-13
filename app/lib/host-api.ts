@@ -142,6 +142,31 @@ export type OrganizationSettings = {
   waiting_lobby: boolean;
 };
 
+export type HostUserProfile = {
+  [key: string]: unknown;
+  id: number;
+  username: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  phone_number: string | null;
+};
+
+export type OrganizationProfile = {
+  id: number;
+  owner_id: number;
+  name: string;
+  industry: string;
+  capped_tokens: number | null;
+  is_verified: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HostUserProfileUpdate = Partial<
+  Pick<HostUserProfile, "username" | "email" | "first_name" | "last_name" | "phone_number">
+>;
+
 export type SubscriptionPaymentIntent = {
   client_secret: string;
   payment_intent_id: string;
@@ -512,19 +537,32 @@ export const hostApi = {
     await api.delete(`/arenas/organization/players/${playerId}`);
   },
   async getProfile() {
-    const { data } = await api.get<Record<string, unknown>>("/users/me");
+    const { data } = await api.get<HostUserProfile>("/users/me");
     return data;
   },
-  async updateProfile(payload: Record<string, unknown>) {
-    const { data } = await api.put<Record<string, unknown>>("/users/me", payload);
+  async updateProfile(payload: HostUserProfileUpdate) {
+    const { data } = await api.put<HostUserProfile>("/users/me", payload);
+    return data;
+  },
+  async getOrganizationProfile() {
+    const { data } = await api.get<OrganizationProfile>("/organizations/profile");
+    return data;
+  },
+  async updateOrganizationProfile(
+    payload: Partial<Pick<OrganizationProfile, "name" | "industry">>,
+  ) {
+    const { data } = await api.put<OrganizationProfile>(
+      "/organizations/profile",
+      payload,
+    );
     return data;
   },
   async getOrganizationSettings() {
-    const { data } = await api.get<OrganizationSettings>("/organization/settings");
+    const { data } = await api.get<OrganizationSettings>("/organizations/settings");
     return data;
   },
   async updateOrganizationSettings(payload: Record<string, unknown>) {
-    const { data } = await api.put<Record<string, unknown>>("/organization/settings", payload);
+    const { data } = await api.put<Record<string, unknown>>("/organizations/settings", payload);
     return data;
   },
   async getWallet(offset = 0, limit = 10) {

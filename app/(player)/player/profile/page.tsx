@@ -22,9 +22,9 @@ export default function PlayerProfilePage() {
     const form = new FormData(event.currentTarget);
     try {
       const updated = await hostApi.updateProfile({
-        username: form.get("username"),
-        email: form.get("email"),
-        phone_number: form.get("phone_number"),
+        username: String(form.get("username") ?? ""),
+        email: String(form.get("email") ?? ""),
+        phone_number: String(form.get("phone_number") ?? ""),
       });
       setProfile(updated);
       setMessage("Profile updated.");
