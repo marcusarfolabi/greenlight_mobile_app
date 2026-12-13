@@ -99,6 +99,49 @@ export type HostPlayer = {
   total_players?: number;
 };
 
+export type SubscriptionPlan = {
+  id: number;
+  name: string;
+  plan_type: "free" | "standard" | "pro";
+  description: string;
+  price: number;
+  currency: string;
+  converted_price?: number | null;
+  converted_currency?: string | null;
+  interval: string;
+  max_players: number | null;
+  max_arenas: number | null;
+  max_custom_themes: number | null;
+  api_access: boolean;
+  analytics: boolean;
+  white_label: boolean;
+  priority_support: boolean;
+  ai_tokens: number;
+  is_active: boolean;
+  display_order: number;
+};
+
+export type OrganizationSubscription = {
+  id: number;
+  organization_id: number;
+  plan_id: number;
+  plan: SubscriptionPlan;
+  status: string;
+  started_at: string;
+  current_period_end: string | null;
+};
+
+export type SubscriptionPaymentIntent = {
+  client_secret: string;
+  payment_intent_id: string;
+  amount: number;
+  currency: string;
+};
+
+export type SubscriptionActivation = {
+  access_token: string;
+};
+
 export type ArenaScoreboardEntry = {
   player_id: number;
   username: string | null;
@@ -391,7 +434,53 @@ export const hostApi = {
     return data;
   },
   async getSubscriptionPlans() {
-    const { data } = await api.get<Record<string, unknown>[]>("subscription/plans");
+    const { data } = await api.get<SubscriptionPlan[]>("/subscriptions/plans");
+    return data;
+  },
+  async getCurrentSubscription() {
+    try {
+      const { data } = await api.get<OrganizationSubscription>(
+        "/subscriptions/organization",
+      );
+      return data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  },
+  async subscribeToPlan(organizationId: number, planId: number) {
+    const { data } = await api.post<SubscriptionActivation>("/subscriptions", {
+      organization_id: organizationId,
+      plan_id: planId,
+      status: "active",
+    });
+    return data;
+  },
+  async createSubscriptionPaymentIntent(
+    organizationId: number,
+    planId: number,
+  ) {
+    const { data } = await api.post<SubscriptionPaymentIntent>(
+      "/subscriptions/payment-intent",
+      { organization_id: organizationId, plan_id: planId },
+    );
+    return data;
+  },
+  async confirmSubscriptionPayment(
+    organizationId: number,
+    planId: number,
+    paymentIntentId: string,
+  ) {
+    const { data } = await api.post<SubscriptionActivation>(
+      "/subscriptions/confirm-payment",
+      {
+        organization_id: organizationId,
+        plan_id: planId,
+        payment_intent_id: paymentIntentId,
+      },
+    );
     return data;
   },
 };
