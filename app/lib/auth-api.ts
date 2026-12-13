@@ -154,6 +154,8 @@ export async function register(payload: {
   role: "user" | "host";
   accepted_terms: boolean;
   phone_number?: string;
+  organization_name?: string;
+  industry?: string;
 }) {
   const response = await api.post<{ detail: string; user_id: number }>(
     "/auth/register",

@@ -249,6 +249,8 @@ function SignupContent() {
   );
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
+  const [industry, setIndustry] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
@@ -299,6 +301,14 @@ function SignupContent() {
       setError("Enter a valid phone number.");
       return;
     }
+    if (role === "host" && !organizationName.trim()) {
+      setError("Enter your organization name.");
+      return;
+    }
+    if (role === "host" && !industry.trim()) {
+      setError("Enter your industry.");
+      return;
+    }
     if (password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
       setError("Use 8+ characters with one uppercase letter and one number.");
       return;
@@ -317,6 +327,12 @@ function SignupContent() {
         role,
         accepted_terms: acceptedTerms,
         phone_number: `+${COUNTRY_DIAL_CODES[countryCode].dialCode}${cleanPhone}`,
+        ...(role === "host"
+          ? {
+              organization_name: organizationName.trim(),
+              industry: industry.trim(),
+            }
+          : {}),
       });
       setStep("verify");
       setTimer(60);
@@ -501,6 +517,35 @@ function SignupContent() {
                 </div>
               </div>
             </label>
+            {role === "host" && (
+              <>
+                <label>
+                  <span>Organization name</span>
+                  <div className="auth-page__field">
+                    <input
+                      value={organizationName}
+                      onChange={(event) => setOrganizationName(event.target.value)}
+                      placeholder="Your organization"
+                      autoComplete="organization"
+                      maxLength={100}
+                      required
+                    />
+                  </div>
+                </label>
+                <label>
+                  <span>Industry</span>
+                  <div className="auth-page__field">
+                    <input
+                      value={industry}
+                      onChange={(event) => setIndustry(event.target.value)}
+                      placeholder="School, business, community..."
+                      maxLength={50}
+                      required
+                    />
+                  </div>
+                </label>
+              </>
+            )}
             <label>
               <span>Password</span>
               <div className="auth-page__field">
