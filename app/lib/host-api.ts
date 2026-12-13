@@ -142,6 +142,40 @@ export type SubscriptionActivation = {
   access_token: string;
 };
 
+export type ArenaUsageRecord = {
+  arena_id: string;
+  arena_name: string;
+  created_at: string;
+  players_used: number;
+  ai_tokens_used: number;
+};
+
+export type OrganizationUsageSummary = {
+  plan_name: string | null;
+  max_players: number | null;
+  max_arenas: number | null;
+  max_custom_themes: number | null;
+  arenas_used: number;
+  players_used: number;
+  ai_tokens_limit: number | null;
+  ai_tokens_used: number;
+  ai_tokens_remaining: number | null;
+  ai_period_start: string | null;
+  custom_themes_used: number | null;
+  custom_themes_tracked: boolean;
+  arenas: ArenaUsageRecord[];
+};
+
+export type ArenaTokenUsageLog = {
+  id: number;
+  arena_id: string | null;
+  arena_name: string | null;
+  tokens_used: number;
+  operation: string;
+  details: string | null;
+  created_at: string;
+};
+
 export type ArenaScoreboardEntry = {
   player_id: number;
   username: string | null;
@@ -435,6 +469,19 @@ export const hostApi = {
   },
   async getSubscriptionPlans() {
     const { data } = await api.get<SubscriptionPlan[]>("/subscriptions/plans");
+    return data;
+  },
+  async getOrganizationUsage() {
+    const { data } = await api.get<OrganizationUsageSummary>(
+      "/arenas/organization/usage",
+    );
+    return data;
+  },
+  async getTokenUsageLogs(offset = 0, limit = 10) {
+    const { data } = await api.get<ArenaTokenUsageLog[]>(
+      "/arenas/tokens/usage/logs",
+      { params: { offset, limit } },
+    );
     return data;
   },
   async getCurrentSubscription() {

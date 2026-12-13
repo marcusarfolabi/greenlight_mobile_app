@@ -26,6 +26,7 @@ const navItems = [
   { href: "/host", label: "Overview", icon: BarChart3 },
   { href: "/host/arenas", label: "Arenas", icon: Gamepad2 },
   { href: "/host/players", label: "Participants", icon: Users },
+  { href: "/host/settings/ai-usage", label: "Usage", icon: BarChart3 },
   { href: "/host/billing", label: "Billing", icon: CreditCard },
   { href: "/host/profile", label: "Profile", icon: UserRound },
 ];
@@ -112,7 +113,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             { href: "/host/settings/visibility", label: "Visibility", icon: Trophy },
             { href: "/host/settings/wallet", label: "Wallet", icon: Wallet },
             { href: "/host/settings/payouts", label: "Payouts", icon: CreditCard },
-            { href: "/host/settings/ai-usage", label: "AI usage", icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
             return (
