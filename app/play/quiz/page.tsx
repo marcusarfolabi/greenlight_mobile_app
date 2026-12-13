@@ -13,7 +13,9 @@ function QuizContent() {
   const searchParams = useSearchParams();
   const pin = searchParams.get("access_code") || "";
   const playerName = searchParams.get("name") || "";
-  const [arena, setArena] = useState<ArenaDetail | null>(null);
+  const [arena, setArena] = useState<{
+    questions: QuizQuestion[];
+  } | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [timeRemaining, setTimeRemaining] = useState(0);
@@ -45,13 +47,18 @@ function QuizContent() {
               question_index?: number;
               current_question?: QuizQuestion;
               question?: QuizQuestion;
+              time_remaining?: number;
             };
           };
           if (message.type === "game_state_sync" && message.payload?.current_question) {
-            setQuestionIndex(message.payload.question_index || 0);
-            setArena((current) => current
-              ? { ...current, questions: [message.payload?.current_question as QuizQuestion] }
-              : current);
+            const index = message.payload.question_index || 0;
+            const question = message.payload.current_question;
+            setQuestionIndex(index);
+            setArena({ questions: [question] });
+            setSelectedAnswer(null);
+            setTimeRemaining(
+              Number(message.payload.time_remaining || question.time_limit_seconds),
+            );
           }
           if (message.type === "question_display") {
             const question = message.payload?.question;

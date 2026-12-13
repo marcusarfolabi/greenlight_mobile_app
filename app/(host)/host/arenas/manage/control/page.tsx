@@ -17,6 +17,8 @@ type ControlScoreboardRow = {
   rank: number | null;
 };
 
+type ControlQuestion = NonNullable<ArenaDetail["questions"]>[number];
+
 function rankControlScoreboard(rows: ControlScoreboardRow[]) {
   return [...rows]
     .sort((a, b) =>
@@ -37,6 +39,7 @@ function ControlContent() {
   );
   const [questionIndex, setQuestionIndex] = useState(0);
   const [showingQuestion, setShowingQuestion] = useState(false);
+  const [questionTimeRemaining, setQuestionTimeRemaining] = useState(0);
   const [socketReady, setSocketReady] = useState(false);
   const [allAnswered, setAllAnswered] = useState(false);
   const [scoreboard, setScoreboard] = useState<ControlScoreboardRow[]>([]);
@@ -71,6 +74,27 @@ function ControlContent() {
   }, [countdownRemaining]);
 
   useEffect(() => {
+    if (!showingQuestion || questionTimeRemaining <= 0) return;
+    const timer = window.setInterval(() => {
+      setQuestionTimeRemaining((current) => {
+        const next = Math.max(0, current - 1);
+        if (next === 0) {
+          window.clearInterval(timer);
+          setShowingQuestion(false);
+          if (socketRef.current?.readyState === WebSocket.OPEN) {
+            socketRef.current.send(JSON.stringify({
+              type: "question_timeout",
+              payload: {},
+            }));
+          }
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [showingQuestion, questionTimeRemaining]);
+
+  useEffect(() => {
     if (!arena?.access_code) return;
     let mounted = true;
     let lobbyInterval: ReturnType<typeof setInterval> | null = null;
@@ -93,6 +117,10 @@ function ControlContent() {
             type?: string;
             payload?: ArenaLobby & {
               countdown?: number;
+              question_index?: number;
+              current_question?: ControlQuestion;
+              time_remaining?: number;
+              question?: ControlQuestion;
               scoreboard?: Array<{
                 player_id: number;
                 username: string | null;
@@ -132,6 +160,30 @@ function ControlContent() {
             if (Number.isFinite(remaining)) setCountdownRemaining(remaining);
           }
           if (message.type === "game_start") setCountdownRemaining(0);
+          if (message.type === "game_state_sync") {
+            if (message.payload?.current_question) {
+              const index = Number(message.payload.question_index || 0);
+              setQuestionIndex(index);
+              setShowingQuestion(true);
+              setQuestionTimeRemaining(
+                Number(message.payload.time_remaining || 0),
+              );
+            }
+          }
+          if (message.type === "question_display") {
+            const question = message.payload?.question;
+            if (question) {
+              setQuestionIndex(Number(message.payload?.question_index || 0));
+              setShowingQuestion(true);
+              setQuestionTimeRemaining(
+                Number(question.time_limit_seconds || 30),
+              );
+            }
+          }
+          if (message.type === "hide_question") {
+            setShowingQuestion(false);
+            setQuestionTimeRemaining(0);
+          }
           if (message.type === "all_players_answered") {
             setAllAnswered(true);
             setScoreboard((current) =>
@@ -252,6 +304,9 @@ function ControlContent() {
   const showQuestion = () => {
     if (!arena?.questions?.length) return;
     setAllAnswered(false);
+    setQuestionTimeRemaining(
+      arena.questions[questionIndex]?.time_limit_seconds || 30,
+    );
     setScoreboard((current) =>
       current.map((row) => ({
         ...row,
@@ -277,6 +332,9 @@ function ControlContent() {
       })),
     );
     setQuestionIndex(nextIndex);
+    setQuestionTimeRemaining(
+      arena.questions[nextIndex]?.time_limit_seconds || 30,
+    );
     if (broadcastQuestion(nextIndex)) setShowingQuestion(true);
   };
 
@@ -294,11 +352,15 @@ function ControlContent() {
       })),
     );
     setQuestionIndex(previousIndex);
+    setQuestionTimeRemaining(
+      arena.questions[previousIndex]?.time_limit_seconds || 30,
+    );
     if (broadcastQuestion(previousIndex)) setShowingQuestion(true);
   };
 
   const hideQuestion = () => {
     setShowingQuestion(false);
+    setQuestionTimeRemaining(0);
     if (socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({ type: "hide_question", payload: {} }));
     }
@@ -340,6 +402,9 @@ function ControlContent() {
               <span className={socketReady ? "arena-control-status__live" : ""}>
                 {socketReady ? "Live" : "Reconnecting"}
               </span>
+              {showingQuestion && (
+                <span>{questionTimeRemaining}s remaining</span>
+              )}
               {allAnswered && <span>All players answered</span>}
             </div>
             <div className="host-control__buttons arena-control__buttons">
@@ -369,8 +434,8 @@ function ControlContent() {
             </div>
           </section>
 
-          <section className="arena-control-questions" aria-label="Arena questions">
-            <div className="arena-control-questions__heading">
+          <section className="arena-control-questions p-2" aria-label="Arena questions">
+            <div className="arena-control-questions__heading ">
               <div><span>Question set</span><h2>{arena?.questions?.length || 0} questions</h2></div>
               {questionIndex === (arena?.questions?.length || 1) - 1 && (
                 <button type="button" onClick={finishGame}><Trophy /> Finish</button>
