@@ -271,6 +271,7 @@ export const hostApi = {
     const { data } = await api.post<ArenaQuestion[]>(
       "/arenas/generate/questions",
       payload,
+      { timeout: 60_000 },
     );
     return data;
   },
