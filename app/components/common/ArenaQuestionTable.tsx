@@ -15,6 +15,8 @@ export type EditableArenaQuestion = {
   correct_option_index: number | null;
   correct_answers: number[];
   correct_answer_string: string | null;
+  explanation?: string | null;
+  skill_tags?: string[];
   status?: string;
   is_ai_generated?: boolean;
   ai_tokens_cost?: number;

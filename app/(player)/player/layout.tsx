@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Gamepad2,
+  Brain,
   Home,
   LogOut,
   Menu,
@@ -19,6 +20,7 @@ import { getRoleHome, isRoleAllowed } from "../../lib/auth-routing";
 const navItems = [
   { href: "/player", label: "Home", icon: Home, exact: true },
   { href: "/player/arenas", label: "Arenas", icon: Gamepad2 },
+  { href: "/practice/progress", label: "Progress", icon: Brain },
   { href: "/player/rewards", label: "Rewards", icon: Trophy },
   { href: "/player/profile", label: "Profile", icon: UserRound },
 ];

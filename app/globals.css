@@ -4267,6 +4267,145 @@ body {
   font-size: 0.72rem;
 }
 
+.solo-quiz__explanation,
+.solo-quiz__skill-tags {
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.solo-quiz__skill-tags {
+  color: #a7f3d0;
+  font-weight: 750;
+}
+
+.solo-quiz__setup {
+  width: min(42rem, 100%);
+  justify-items: start;
+  gap: 0.9rem;
+  margin: 0 auto;
+  padding: clamp(1.1rem, 4vw, 2rem);
+}
+
+.solo-quiz__setup h1,
+.solo-quiz__setup p {
+  margin: 0;
+}
+
+.solo-quiz__setup h1 {
+  font-size: clamp(1.35rem, 5vw, 2rem);
+}
+
+.solo-quiz__setup p {
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.solo-quiz__timer-modes {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.solo-quiz__timer-modes button {
+  min-height: 5rem;
+  display: grid;
+  align-content: center;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 5%);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.solo-quiz__timer-modes button[aria-pressed="true"] {
+  border-color: var(--brand-leaf);
+  background: rgb(34 197 94 / 12%);
+}
+
+.solo-quiz__timer-modes strong {
+  font-size: 0.78rem;
+}
+
+.solo-quiz__timer-modes span {
+  color: #94a3b8;
+  font-size: 0.64rem;
+}
+
+.solo-quiz__untimed-label {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 999px;
+  color: #a7f3d0;
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
+.solo-quiz__missed-review {
+  width: 100%;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.solo-quiz__missed-review h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.solo-quiz__missed-review article {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.85rem;
+  border: 1px solid rgb(255 255 255 / 11%);
+  border-radius: 0.85rem;
+  background: rgb(255 255 255 / 4%);
+}
+
+.solo-quiz__missed-review h3,
+.solo-quiz__missed-review p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.solo-quiz__missed-review h3 {
+  color: #f8fafc;
+}
+
+.solo-quiz__missed-review article > span {
+  color: #a7f3d0;
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.solo-quiz__progress-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 0.35rem;
+  color: #a7f3d0;
+  font-size: 0.72rem;
+  font-weight: 850;
+  text-decoration: none;
+}
+
+.solo-quiz__progress-link svg {
+  width: 0.9rem;
+}
+
+.solo-quiz__sync-error {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 0.72rem;
+  text-align: center;
+}
+
 .solo-quiz__feedback button,
 .solo-quiz__card > button,
 .solo-quiz__finish {
@@ -11464,7 +11603,7 @@ a:focus-visible {
   left: 0.65rem;
   min-height: 4.75rem;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   border: 1px solid var(--border-medium);
   border-radius: 1.25rem;
@@ -11696,6 +11835,162 @@ a:focus-visible {
   width: 2.25rem;
   height: 2.25rem;
   color: var(--brand-primary);
+}
+
+.practice-progress {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.practice-progress__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.practice-progress__stats article,
+.practice-progress__skills article,
+.practice-progress__history article,
+.practice-progress__signin {
+  border: 1px solid var(--border-medium);
+  border-radius: 1rem;
+  background: var(--background);
+}
+
+.practice-progress__stats article {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.85rem;
+}
+
+.practice-progress__stats strong {
+  font-size: 1.15rem;
+}
+
+.practice-progress__stats span,
+.practice-progress__skills article span,
+.practice-progress__history article span {
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+}
+
+.practice-progress__skills {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.practice-progress__skills article {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem;
+}
+
+.practice-progress__skills article > div:first-child,
+.practice-progress__history article > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.practice-progress__skills article strong,
+.practice-progress__history article strong {
+  font-size: 0.78rem;
+}
+
+.practice-progress__bar {
+  height: 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-primary) 12%, transparent);
+}
+
+.practice-progress__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-primary);
+}
+
+.practice-progress__history {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.practice-progress__history h3 {
+  margin: 0.2rem 0;
+  font-size: 0.95rem;
+}
+
+.practice-progress__history article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem;
+}
+
+.practice-progress__history article > div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.practice-progress__history article > span {
+  color: var(--foreground);
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.practice-progress__signin {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+}
+
+.practice-progress__signin > svg {
+  color: var(--brand-primary);
+}
+
+.practice-progress__signin h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.practice-progress__signin p,
+.practice-progress__privacy {
+  margin: 0.4rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.practice-progress__sync {
+  justify-self: start;
+}
+
+.practice-progress__sync:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.practice-progress__spinning {
+  animation: solo-loading-spin 0.8s linear infinite;
+}
+
+.practice-progress__error {
+  margin: 0;
+  color: var(--color-destructive);
+  font-size: 0.78rem;
+}
+
+@media (max-width: 640px) {
+  .solo-quiz__timer-modes {
+    grid-template-columns: 1fr;
+  }
+
+  .solo-quiz__timer-modes button {
+    min-height: 3.75rem;
+  }
 }
 
 .player-empty h2,

@@ -35,6 +35,8 @@ export type ArenaCreateQuestion = {
   correct_option_index: number | null;
   correct_answers: number[];
   correct_answer_string: string;
+  explanation?: string | null;
+  skill_tags?: string[];
   is_ai_generated: boolean;
 };
 
@@ -48,6 +50,8 @@ export type ArenaQuestion = {
   correct_option_index: number | null;
   correct_answers: number[];
   correct_answer_string: string | null;
+  explanation?: string | null;
+  skill_tags?: string[];
   status?: string;
   is_ai_generated?: boolean;
   ai_tokens_cost?: number;

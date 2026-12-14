@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { AuthUser } from "../lib/auth-api";
 import { logout as logoutRequest } from "../lib/auth-api";
+import { SOLO_PRACTICE_STORAGE_KEY } from "../lib/solo-practice-progress";
 
 interface AuthStore {
   user: AuthUser | null;
@@ -44,7 +45,16 @@ export const useAuthStore = create<AuthStore>()(
             "auth_role=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
         }
         if (typeof window !== "undefined") {
+          const practiceProgress = window.localStorage.getItem(
+            SOLO_PRACTICE_STORAGE_KEY,
+          );
           window.localStorage.clear();
+          if (practiceProgress !== null) {
+            window.localStorage.setItem(
+              SOLO_PRACTICE_STORAGE_KEY,
+              practiceProgress,
+            );
+          }
           window.sessionStorage.clear();
         }
         set({ user: null, accessToken: null, refreshToken: null });

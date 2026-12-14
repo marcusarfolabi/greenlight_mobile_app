@@ -8,7 +8,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from "lucide-react";
 import { googleLogin, login } from "../../lib/auth-api";
 import { useAuthStore } from "../../stores/use-auth-store";
 import { SocialAuthButtons } from "../../components/auth/social-auth-buttons";
-import { getRoleHome } from "../../lib/auth-routing";
+import { getPostLoginPath } from "../../lib/auth-routing";
 
 function getErrorMessage(error: unknown) {
   if (typeof error === "object" && error !== null && "response" in error) {
@@ -28,6 +28,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const requestedPath = () =>
+    new URLSearchParams(window.location.search).get("next");
 
   useEffect(() => {
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -77,7 +80,7 @@ export default function LoginPage() {
         googleLogin(response.credential, "user")
           .then((result) => {
             setAuth(result.user, result.access_token, result.refresh_token);
-            router.replace(getRoleHome(result.user.role));
+            router.replace(getPostLoginPath(result.user.role, requestedPath()));
           })
           .catch((caught) => {
             setError(getErrorMessage(caught));
@@ -102,7 +105,7 @@ export default function LoginPage() {
     try {
       const result = await login(username.trim(), password);
       setAuth(result.user, result.access_token, result.refresh_token);
-      router.replace(getRoleHome(result.user.role));
+      router.replace(getPostLoginPath(result.user.role, requestedPath()));
     } catch (caught) {
       setError(getErrorMessage(caught));
     } finally {
@@ -118,7 +121,7 @@ export default function LoginPage() {
         aria-label="Green Light Quiz home"
         onClick={(event) => {
           event.preventDefault();
-          window.location.assign("/");
+          router.push("/");
         }}
       >
         <Image src="/greenlight.png" alt="" width={38} height={38} priority />
@@ -175,7 +178,7 @@ export default function LoginPage() {
           href="/forgot"
           onClick={(event) => {
             event.preventDefault();
-            window.location.assign("/forgot");
+            router.push("/forgot");
           }}
         >
           Forgot password?
@@ -204,6 +207,10 @@ export default function LoginPage() {
                   : Math.random().toString(36).slice(2);
               localStorage.setItem("oauth_state", state);
               localStorage.setItem("oauth_role", "user");
+              localStorage.setItem(
+                "auth_return_to",
+                getPostLoginPath("user", requestedPath()),
+              );
               const clientId = process.env.NEXT_PUBLIC_LINKEDIN_CLIENT_ID;
               const redirectUri =
                 process.env.NEXT_PUBLIC_LINKEDIN_REDIRECT_URI ||
@@ -225,7 +232,11 @@ export default function LoginPage() {
           href="/signup"
           onClick={(event) => {
             event.preventDefault();
-            window.location.assign("/signup");
+            const nextPath = requestedPath();
+            const query = nextPath
+              ? `?role=user&next=${encodeURIComponent(nextPath)}`
+              : "";
+            router.push(`/signup${query}`);
           }}
         >
           Create an account

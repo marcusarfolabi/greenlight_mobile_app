@@ -6,6 +6,21 @@ export function getRoleHome(role: AuthUser["role"] | null | undefined) {
   return "/player";
 }
 
+export function getPostLoginPath(
+  role: AuthUser["role"] | null | undefined,
+  requestedPath: string | null,
+) {
+  if (
+    role === "user" &&
+    (requestedPath?.startsWith("/player/") ||
+      requestedPath?.startsWith("/practice/")) &&
+    !requestedPath.startsWith("//")
+  ) {
+    return requestedPath;
+  }
+  return getRoleHome(role);
+}
+
 export function isRoleAllowed(
   role: AuthUser["role"] | null | undefined,
   group: "player" | "host" | "admin",

@@ -46,6 +46,8 @@ export interface SoloArena {
     point_value: number;
     options: string[];
     correct_option_index: number;
+    explanation?: string | null;
+    skill_tags?: string[];
   }>;
 }
 

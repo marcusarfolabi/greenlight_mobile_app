@@ -45,6 +45,10 @@ function SignupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
+  const nextPath = searchParams.get("next");
+  const loginHref = nextPath
+    ? `/login?next=${encodeURIComponent(nextPath)}`
+    : "/login";
   const hasRole = roleParam === "host" || roleParam === "user";
   const [step, setStep] = useState<Step>(hasRole ? "details" : "role");
   const [role, setRole] = useState<"user" | "host">(
@@ -165,7 +169,7 @@ function SignupContent() {
       setError("");
       try {
         await verifyOtp(email.trim(), otp);
-        router.push("/login");
+        router.push(loginHref);
       } catch (caught) {
         setError(getErrorMessage(caught));
       } finally {
@@ -173,7 +177,7 @@ function SignupContent() {
       }
     }, 150);
     return () => window.clearTimeout(timeout);
-  }, [otp, step, email, router]);
+  }, [otp, step, email, loginHref, router]);
 
   const resend = async () => {
     setError("");
@@ -193,7 +197,7 @@ function SignupContent() {
         aria-label="Green Light Quiz home"
         onClick={(event) => {
           event.preventDefault();
-          window.location.assign("/");
+          router.push("/");
         }}
       >
         <Image src="/greenlight.png" alt="" width={38} height={38} priority />
@@ -239,10 +243,10 @@ function SignupContent() {
           <p className="auth-page__switch">
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={loginHref}
               onClick={(event) => {
                 event.preventDefault();
-                window.location.assign("/login");
+                router.push(loginHref);
               }}
             >
               Log in

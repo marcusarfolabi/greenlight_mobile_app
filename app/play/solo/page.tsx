@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { Check, ChevronRight, Crown, Trophy, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
@@ -10,6 +11,20 @@ import {
   getPublicSoloArena,
   type SoloArena,
 } from "@/app/lib/play-api";
+import {
+  markLocalSoloPracticeAttemptSynced,
+  saveLocalSoloPracticeAttempt,
+  type LocalSoloPracticeAttempt,
+} from "@/app/lib/solo-practice-progress";
+import {
+  playerApi,
+  type SoloPracticeTimerMode,
+} from "@/app/lib/player-api";
+import { useAuthStore } from "@/app/stores/use-auth-store";
+
+function createAttemptId() {
+  return crypto.randomUUID();
+}
 
 function SoloBackdrop() {
   return (
@@ -87,7 +102,11 @@ function SoloPlayContent() {
   const searchParams = useSearchParams();
   const accessCode = searchParams.get("access_code") || "";
   const playerName = searchParams.get("name")?.trim() || "Solo player";
+  const user = useAuthStore((state) => state.user);
+  const authHasHydrated = useAuthStore((state) => state.hasHydrated);
   const [arena, setArena] = useState<SoloArena | null>(null);
+  const [roundQuestions, setRoundQuestions] =
+    useState<SoloArena["questions"]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [joinUrl, setJoinUrl] = useState(
@@ -105,7 +124,18 @@ function SoloPlayContent() {
   const [correctCount, setCorrectCount] = useState(0);
   const [finished, setFinished] = useState(false);
   const [initialCountdown, setInitialCountdown] = useState<number | null>(null);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [timerMode, setTimerMode] = useState<SoloPracticeTimerMode>("timed");
+  const [roundType, setRoundType] = useState<"full" | "retry_missed">("full");
+  const [sourceAttemptId, setSourceAttemptId] = useState<string | undefined>();
+  const [clientAttemptId, setClientAttemptId] = useState("");
+  const [lastAttempt, setLastAttempt] =
+    useState<LocalSoloPracticeAttempt | null>(null);
+  const [syncError, setSyncError] = useState("");
+  const answersRef = useRef<LocalSoloPracticeAttempt["answers"]>([]);
   const questionStartedAtRef = useRef(0);
+  const elapsedSecondsRef = useRef(0);
+  const [elapsedQuestionSeconds, setElapsedQuestionSeconds] = useState(0);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
   const correctAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
   const wrongAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
@@ -260,8 +290,8 @@ function SoloPlayContent() {
           return;
         }
         setArena(result);
+        setRoundQuestions(result.questions);
         setTimeRemaining(result.questions[0].time_limit_seconds);
-        setInitialCountdown(3);
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -287,7 +317,14 @@ function SoloPlayContent() {
     return () => controller.abort();
   }, [accessCode]);
 
-  const question = arena?.questions[questionIndex];
+  const question = roundQuestions[questionIndex];
+  const activeTimeLimit = question
+    ? timerMode === "untimed"
+      ? null
+      : timerMode === "relaxed"
+        ? 30
+        : question.time_limit_seconds
+    : null;
 
   useEffect(() => {
     if (initialCountdown === null) return;
@@ -301,7 +338,7 @@ function SoloPlayContent() {
   }, [initialCountdown]);
 
   useEffect(() => {
-    if (!question || initialCountdown !== null) {
+    if (!question || !hasStarted || initialCountdown !== null) {
       queueMicrotask(() => setVisibleQuestionText(""));
       return;
     }
@@ -353,11 +390,12 @@ function SoloPlayContent() {
     }, 18);
 
     return () => window.clearInterval(typingTimer);
-  }, [getAudioContext, initialCountdown, question, reduceMotion]);
+  }, [getAudioContext, hasStarted, initialCountdown, question, reduceMotion]);
 
   useEffect(() => {
     if (
       !question ||
+      !hasStarted ||
       initialCountdown !== null ||
       selectedAnswer !== null ||
       timedOut ||
@@ -367,22 +405,44 @@ function SoloPlayContent() {
     }
 
     questionStartedAtRef.current = Date.now();
+    elapsedSecondsRef.current = 0;
     const timer = window.setInterval(() => {
       const elapsedSeconds =
         (Date.now() - questionStartedAtRef.current) / 1000;
-      const remaining = Math.max(
-        0,
-        Math.ceil(question.time_limit_seconds - elapsedSeconds),
-      );
-      setTimeRemaining(remaining);
-      if (remaining === 0) setTimedOut(true);
+      elapsedSecondsRef.current = Math.min(activeTimeLimit ?? 300, elapsedSeconds);
+      setElapsedQuestionSeconds(elapsedSecondsRef.current);
+      if (activeTimeLimit !== null) {
+        const remaining = Math.max(
+          0,
+          Math.ceil(activeTimeLimit - elapsedSeconds),
+        );
+        setTimeRemaining(remaining);
+        if (remaining === 0) {
+          setTimedOut(true);
+          if (!answersRef.current.some((answer) => answer.question_id === question.id)) {
+            answersRef.current = [
+              ...answersRef.current,
+              {
+                question_id: question.id,
+                selected_option_index: null,
+                timed_out: true,
+                elapsed_seconds: elapsedSecondsRef.current,
+                is_correct: false,
+                skill_tags: question.skill_tags ?? [],
+              },
+            ];
+          }
+        }
+      }
     }, 250);
     return () => window.clearInterval(timer);
   }, [
+    activeTimeLimit,
     finished,
+    hasStarted,
     initialCountdown,
-    question,
     questionIndex,
+    question,
     selectedAnswer,
     timedOut,
   ]);
@@ -416,27 +476,50 @@ function SoloPlayContent() {
     });
   }, [finished, reduceMotion]);
 
+  const recordAnswer = (answerIndex: number, isCorrect: boolean) => {
+    if (
+      !question ||
+      answersRef.current.some((answer) => answer.question_id === question.id)
+    ) {
+      return;
+    }
+    const elapsedSeconds =
+      Math.round(elapsedSecondsRef.current * 1000) / 1000;
+    const answer = {
+      question_id: question.id,
+      selected_option_index: answerIndex,
+      timed_out: false,
+      elapsed_seconds: Math.round(elapsedSeconds * 1000) / 1000,
+      is_correct: isCorrect,
+      skill_tags: question.skill_tags ?? [],
+    };
+    answersRef.current = [...answersRef.current, answer];
+  };
+
   const submitAnswer = (answerIndex: number) => {
     if (
       !question ||
+      !hasStarted ||
       initialCountdown !== null ||
       selectedAnswer !== null ||
       timedOut
     ) {
       return;
     }
-    const elapsedSeconds = Math.min(
-      question.time_limit_seconds,
-      question.time_limit_seconds - timeRemaining,
-    );
+    const elapsedSeconds =
+      Math.round(elapsedSecondsRef.current * 1000) / 1000;
     const isCorrect = answerIndex === question.correct_option_index;
     playSound(isCorrect ? "correct" : "wrong");
     if (isCorrect) {
-      const timePercentage = elapsedSeconds / question.time_limit_seconds;
       const scorePercentage =
-        timePercentage <= 0.2
+        activeTimeLimit === null
           ? 1
-          : Math.max(0, 1 - (timePercentage - 0.2) / 0.8);
+          : (() => {
+              const timePercentage = elapsedSeconds / activeTimeLimit;
+              return timePercentage <= 0.2
+                ? 1
+                : Math.max(0, 1 - (timePercentage - 0.2) / 0.8);
+            })();
       const points = Math.floor(question.point_value * scorePercentage);
       setAnswerPoints(points);
       setScore((current) => current + points);
@@ -444,7 +527,68 @@ function SoloPlayContent() {
     } else {
       setAnswerPoints(0);
     }
+    recordAnswer(answerIndex, isCorrect);
     setSelectedAnswer(answerIndex);
+  };
+
+  const finishRound = () => {
+    if (!arena || !clientAttemptId) return;
+    const attempt: LocalSoloPracticeAttempt = {
+      client_attempt_id: clientAttemptId,
+      arena_id: arena.arena_id,
+      arena_name: arena.arena_name,
+      timer_mode: timerMode,
+      round_type: roundType,
+      ...(sourceAttemptId ? { source_attempt_id: sourceAttemptId } : {}),
+      answers: answersRef.current,
+      score,
+      correct_answers: correctCount,
+      total_questions: roundQuestions.length,
+      completed_at: new Date().toISOString(),
+      ...(authHasHydrated && user?.role === "user"
+        ? { owner_user_id: user.id }
+        : {}),
+    };
+    setSyncError("");
+    try {
+      saveLocalSoloPracticeAttempt(attempt);
+    } catch (caught) {
+      console.error("Could not save solo practice progress on this device.", caught);
+      setSyncError("This run could not be saved on the device.");
+    }
+    setLastAttempt(attempt);
+    setFinished(true);
+
+    if (authHasHydrated && user?.role === "user") {
+      playerApi
+        .recordPracticeAttempt({
+          client_attempt_id: attempt.client_attempt_id,
+          arena_id: attempt.arena_id,
+          timer_mode: attempt.timer_mode,
+          round_type: attempt.round_type,
+          ...(attempt.source_attempt_id
+            ? { source_attempt_id: attempt.source_attempt_id }
+            : {}),
+          answers: attempt.answers.map((answer) => ({
+            question_id: answer.question_id,
+            selected_option_index: answer.selected_option_index,
+            timed_out: answer.timed_out,
+            elapsed_seconds: answer.elapsed_seconds,
+          })),
+        })
+        .then(() =>
+          markLocalSoloPracticeAttemptSynced(
+            attempt.client_attempt_id,
+            user.id,
+          ),
+        )
+        .catch((caught: unknown) => {
+          console.error("Could not sync solo practice progress.", caught);
+          setSyncError(
+            "Progress is saved on this device. Sync it later from your progress page.",
+          );
+        });
+    }
   };
 
   const continueQuiz = () => {
@@ -455,17 +599,82 @@ function SoloPlayContent() {
     }
     wrongAnswerSoundRef.current?.pause();
     if (wrongAnswerSoundRef.current) wrongAnswerSoundRef.current.currentTime = 0;
-    if (questionIndex === arena.questions.length - 1) {
+    if (questionIndex === roundQuestions.length - 1) {
       playSound("finish");
-      setFinished(true);
+      finishRound();
       return;
     }
     const nextIndex = questionIndex + 1;
     setQuestionIndex(nextIndex);
     setSelectedAnswer(null);
     setAnswerPoints(0);
+    setElapsedQuestionSeconds(0);
     setTimedOut(false);
-    setTimeRemaining(arena.questions[nextIndex].time_limit_seconds);
+    setTimeRemaining(
+      timerMode === "untimed"
+        ? 0
+        : timerMode === "relaxed"
+          ? 30
+          : roundQuestions[nextIndex].time_limit_seconds,
+    );
+    countdownSoundPlayedRef.current = false;
+    timeoutSoundPlayedRef.current = false;
+  };
+
+  const startFirstRound = () => {
+    if (!arena) return;
+    setClientAttemptId(createAttemptId());
+    answersRef.current = [];
+    setRoundType("full");
+    setSourceAttemptId(undefined);
+    setQuestionIndex(0);
+    setScore(0);
+    setCorrectCount(0);
+    setElapsedQuestionSeconds(0);
+    setHasStarted(true);
+    setInitialCountdown(3);
+    setTimeRemaining(
+      timerMode === "untimed"
+        ? 0
+        : timerMode === "relaxed"
+          ? 30
+          : roundQuestions[0].time_limit_seconds,
+    );
+  };
+
+  const retryMissedQuestions = () => {
+    if (!lastAttempt) return;
+    const missedQuestionIds = new Set(
+      lastAttempt.answers
+        .filter((answer) => !answer.is_correct)
+        .map((answer) => answer.question_id),
+    );
+    const missedQuestions = roundQuestions.filter((item) =>
+      missedQuestionIds.has(item.id),
+    );
+    if (!missedQuestions.length) return;
+
+    setRoundQuestions(missedQuestions);
+    setRoundType("retry_missed");
+    setSourceAttemptId(lastAttempt.client_attempt_id);
+    setClientAttemptId(createAttemptId());
+    answersRef.current = [];
+    setQuestionIndex(0);
+    setScore(0);
+    setCorrectCount(0);
+    setElapsedQuestionSeconds(0);
+    setSelectedAnswer(null);
+    setTimedOut(false);
+    setFinished(false);
+    setHasStarted(true);
+    setInitialCountdown(null);
+    setTimeRemaining(
+      timerMode === "untimed"
+        ? 0
+        : timerMode === "relaxed"
+          ? 30
+          : missedQuestions[0].time_limit_seconds,
+    );
     countdownSoundPlayedRef.current = false;
     timeoutSoundPlayedRef.current = false;
   };
@@ -548,6 +757,68 @@ function SoloPlayContent() {
     onExit: () => router.replace("/play"),
   };
 
+  const missedReviews =
+    lastAttempt?.answers
+      .filter((answer) => !answer.is_correct)
+      .map((answer) => ({
+        answer,
+        question: roundQuestions.find((item) => item.id === answer.question_id),
+      }))
+      .filter((review) => review.question !== undefined) ?? [];
+
+  if (!hasStarted && !finished) {
+    return (
+      <main className="game-quiz solo-quiz">
+        <SoloBackdrop />
+        <div className="game-quiz__shell">
+          <SoloGameHeader {...soloHeaderProps} />
+          <section className="solo-quiz__card solo-quiz__setup">
+            <span className="player-eyebrow">Choose your pace</span>
+            <h1>Prepare for {arena.arena_name}</h1>
+            <p>
+              Pick a timer that works for you. Untimed practice keeps full points
+              available without rewarding speed.
+            </p>
+            <div className="solo-quiz__timer-modes" role="group" aria-label="Practice timer">
+              <button
+                type="button"
+                aria-pressed={timerMode === "timed"}
+                onClick={() => setTimerMode("timed")}
+              >
+                <strong>Standard</strong>
+                <span>{roundQuestions[0]?.time_limit_seconds ?? 15}s per question</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={timerMode === "relaxed"}
+                onClick={() => setTimerMode("relaxed")}
+              >
+                <strong>Relaxed</strong>
+                <span>30 seconds per question</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={timerMode === "untimed"}
+                onClick={() => setTimerMode("untimed")}
+              >
+                <strong>Untimed</strong>
+                <span>Think at your own pace</span>
+              </button>
+            </div>
+            <button
+              className="solo-quiz__finish"
+              type="button"
+              onClick={startFirstRound}
+            >
+              Start with a 3-second countdown
+              <ChevronRight aria-hidden="true" />
+            </button>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   if (finished) {
     return (
       <main className="game-quiz solo-quiz">
@@ -563,7 +834,11 @@ function SoloPlayContent() {
             <div className="game-quiz__scoreboard-heading">
               <Trophy aria-hidden="true" />
               <div>
-                <span>Solo run complete</span>
+                <span>
+                  {roundType === "retry_missed"
+                    ? "Missed-question retry complete"
+                    : "Solo run complete"}
+                </span>
                 <h1>Your result</h1>
               </div>
             </div>
@@ -602,16 +877,74 @@ function SoloPlayContent() {
             </motion.article>
             <div className="solo-quiz__result-summary">
               <div>
-                <strong>{correctCount}/{arena.questions.length}</strong>
+                <strong>{correctCount}/{roundQuestions.length}</strong>
                 <span>Correct answers</span>
               </div>
               <div>
                 <strong>
-                  {Math.round((correctCount / arena.questions.length) * 100)}%
+                  {Math.round((correctCount / roundQuestions.length) * 100)}%
                 </strong>
                 <span>Accuracy</span>
               </div>
             </div>
+            {missedReviews.length > 0 && (
+              <section className="solo-quiz__missed-review" aria-labelledby="missed-review-title">
+                <h2 id="missed-review-title">Review missed questions</h2>
+                {missedReviews.map(({ answer, question: missedQuestion }) => (
+                  <article key={answer.question_id}>
+                    <h3>{missedQuestion?.prompt_text}</h3>
+                    <p>
+                      Correct answer:{" "}
+                      <strong>
+                        {missedQuestion?.options[
+                          missedQuestion.correct_option_index
+                        ]}
+                      </strong>
+                    </p>
+                    <p>
+                      {missedQuestion?.explanation ||
+                        "An explanation is not available for this question yet."}
+                    </p>
+                    {missedQuestion?.skill_tags?.length ? (
+                      <span>{missedQuestion.skill_tags.join(" · ")}</span>
+                    ) : null}
+                  </article>
+                ))}
+              </section>
+            )}
+            {syncError && (
+              <p className="solo-quiz__sync-error" role="alert">
+                {syncError}
+              </p>
+            )}
+            {missedReviews.length > 0 && (
+              <button
+                className="solo-quiz__finish"
+                type="button"
+                onClick={retryMissedQuestions}
+              >
+                Retry missed questions
+                <ChevronRight aria-hidden="true" />
+              </button>
+            )}
+            <Link className="solo-quiz__progress-link" href="/practice/progress">
+              View learning progress <ChevronRight aria-hidden="true" />
+            </Link>
+            {user?.role !== "user" && (
+              <Link
+                className="solo-quiz__progress-link"
+                href={
+                  user
+                    ? "/signup?role=user&next=%2Fpractice%2Fprogress"
+                    : "/login?next=%2Fpractice%2Fprogress"
+                }
+              >
+                {user
+                  ? "Create a player account to sync device progress"
+                  : "Sign in to sync device progress"}{" "}
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            )}
             <button
               className="solo-quiz__finish"
               type="button"
@@ -642,7 +975,7 @@ function SoloPlayContent() {
             <div className="solo-quiz__progress">
               <div className="game-quiz__topline">
                 <span>
-                  Question {questionIndex + 1} of {arena.questions.length}
+                  Question {questionIndex + 1} of {roundQuestions.length}
                 </span>
                 <strong>{question.point_value} pts</strong>
               </div>
@@ -651,40 +984,43 @@ function SoloPlayContent() {
                 role="progressbar"
                 aria-label="Quiz progress"
                 aria-valuemin={0}
-                aria-valuemax={arena.questions.length}
+                aria-valuemax={roundQuestions.length}
                 aria-valuenow={questionIndex + 1}
               >
                 <motion.span
                   initial={reduceMotion ? false : { width: 0 }}
                   animate={{
-                    width: `${((questionIndex + 1) / arena.questions.length) * 100}%`,
+                    width: `${((questionIndex + 1) / roundQuestions.length) * 100}%`,
                   }}
                   transition={{ duration: reduceMotion ? 0 : 0.45 }}
                 />
               </div>
             </div>
 
-            <div
-              className={`game-quiz__timer${timeRemaining <= 5 ? " game-quiz__timer--urgent" : ""}`}
-              aria-label={`${timeRemaining} seconds remaining`}
-            >
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle className="game-quiz__timer-track" cx="60" cy="60" r="52" />
-                <circle
-                  className="game-quiz__timer-progress"
-                  cx="60"
-                  cy="60"
-                  r="52"
-                  style={{
-                    strokeDashoffset:
-                      326.73 *
-                      (1 - timeRemaining / question.time_limit_seconds),
-                  }}
-                />
-              </svg>
-              <strong>{timeRemaining}</strong>
-              <span>sec</span>
-            </div>
+            {activeTimeLimit === null ? (
+              <div className="solo-quiz__untimed-label">Untimed practice</div>
+            ) : (
+              <div
+                className={`game-quiz__timer${timeRemaining <= 5 ? " game-quiz__timer--urgent" : ""}`}
+                aria-label={`${timeRemaining} seconds remaining`}
+              >
+                <svg viewBox="0 0 120 120" aria-hidden="true">
+                  <circle className="game-quiz__timer-track" cx="60" cy="60" r="52" />
+                  <circle
+                    className="game-quiz__timer-progress"
+                    cx="60"
+                    cy="60"
+                    r="52"
+                    style={{
+                      strokeDashoffset:
+                        326.73 * (1 - timeRemaining / activeTimeLimit),
+                    }}
+                  />
+                </svg>
+                <strong>{timeRemaining}</strong>
+                <span>sec</span>
+              </div>
+            )}
 
             <motion.h1
               className="game-quiz__typed-question solo-quiz__question-text"
@@ -739,7 +1075,7 @@ function SoloPlayContent() {
                       >
                         <strong>{answerPoints.toLocaleString()} pts</strong>
                         <small>
-                          {(question.time_limit_seconds - timeRemaining).toFixed(1)}s
+                          {elapsedQuestionSeconds.toFixed(1)}s
                         </small>
                       </motion.div>
                     )}
@@ -776,8 +1112,17 @@ function SoloPlayContent() {
                       ? `+${answerPoints.toLocaleString()} pts`
                       : `The answer was ${question.options[question.correct_option_index]}.`}
                 </p>
+                <p className="solo-quiz__explanation">
+                  {question.explanation ||
+                    "An explanation is not available for this question yet."}
+                </p>
+                {question.skill_tags?.length ? (
+                  <span className="solo-quiz__skill-tags">
+                    {question.skill_tags.join(" · ")}
+                  </span>
+                ) : null}
                 <button type="button" onClick={continueQuiz}>
-                  {questionIndex === arena.questions.length - 1
+                  {questionIndex === roundQuestions.length - 1
                     ? "See my result"
                     : "Continue"}
                   <ChevronRight aria-hidden="true" />
