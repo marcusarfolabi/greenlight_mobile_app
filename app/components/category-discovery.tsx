@@ -82,7 +82,10 @@ export function CategoryDiscovery() {
   useEffect(() => {
     let active = true;
 
-    Promise.all([hostApi.listArenaCategories(), playerApi.listArenas(0, 100)])
+    Promise.all([
+      hostApi.listPublicArenaCategories(),
+      playerApi.listArenas(0, 100),
+    ])
       .then(([publicCategories, publicArenas]) => {
         if (!active) return;
         const categoryItems = publicCategories.map((category) => {

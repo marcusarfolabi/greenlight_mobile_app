@@ -336,8 +336,11 @@ export type ArenaLobby = {
   arena_access_code?: number | null;
 };
 
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
+
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1",
+  baseURL: API_BASE_URL,
   timeout: 15000,
 });
 
@@ -429,6 +432,13 @@ export const hostApi = {
   },
   async listArenaCategories() {
     const { data } = await api.get<ArenaCategory[]>("/categories");
+    return data;
+  },
+  async listPublicArenaCategories() {
+    const { data } = await axios.get<ArenaCategory[]>("/categories", {
+      baseURL: API_BASE_URL,
+      timeout: 15000,
+    });
     return data;
   },
   async generateArenaQuestions(payload: {
