@@ -4227,9 +4227,10 @@ body {
 .solo-quiz__card {
   width: min(100%, 48rem);
   padding: clamp(1rem, 4vw, 2rem);
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--hero-border-medium);
   border-radius: 1.25rem;
-  background: color-mix(in srgb, var(--background) 94%, #0b1220);
+  background: color-mix(in srgb, var(--hero-background) 88%, white 12%);
+  color: var(--hero-foreground);
   box-shadow: 0 1.25rem 4rem #0004;
 }
 
@@ -4297,7 +4298,7 @@ body {
 }
 
 .solo-quiz__setup p {
-  color: #cbd5e1;
+  color: var(--hero-muted);
   font-size: 0.82rem;
   line-height: 1.6;
 }
@@ -4315,17 +4316,22 @@ body {
   align-content: center;
   gap: 0.35rem;
   padding: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 13%);
+  border: 1px solid var(--hero-border-medium);
   border-radius: 0.8rem;
-  background: rgb(255 255 255 / 5%);
-  color: #f8fafc;
+  background: color-mix(in srgb, var(--hero-background) 82%, white 18%);
+  color: var(--hero-foreground);
   text-align: left;
   cursor: pointer;
 }
 
 .solo-quiz__timer-modes button[aria-pressed="true"] {
   border-color: var(--brand-leaf);
-  background: rgb(34 197 94 / 12%);
+  background: color-mix(in srgb, var(--brand-primary) 20%, var(--hero-background));
+}
+
+.solo-quiz__timer-modes button:focus-visible {
+  outline: 2px solid var(--brand-leaf);
+  outline-offset: 3px;
 }
 
 .solo-quiz__timer-modes strong {
@@ -4333,7 +4339,7 @@ body {
 }
 
 .solo-quiz__timer-modes span {
-  color: #94a3b8;
+  color: var(--hero-muted);
   font-size: 0.64rem;
 }
 
@@ -4502,6 +4508,10 @@ body {
 .solo-quiz__finish {
   justify-self: center;
   min-width: 10rem;
+}
+
+.solo-quiz__setup .solo-quiz__finish {
+  margin-top: 0.5rem;
 }
 
 @media (max-width: 640px) {

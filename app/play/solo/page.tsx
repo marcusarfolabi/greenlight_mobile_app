@@ -805,8 +805,9 @@ function SoloPlayContent() {
                 <span>Think at your own pace</span>
               </button>
             </div>
+
             <button
-              className="solo-quiz__finish"
+              className="solo-quiz__finish player-primary-button "
               type="button"
               onClick={startFirstRound}
             >
