@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Brain, CloudUpload, RefreshCw } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Brain,
+  CloudUpload,
+  Gamepad2,
+  RefreshCw,
+  Target,
+} from "lucide-react";
 import {
   localAttemptsReadyToSync,
   markLocalSoloPracticeAttemptSynced,
@@ -13,27 +21,10 @@ import {
 import { playerApi, type SoloPracticeProgress } from "@/app/lib/player-api";
 import { useAuthStore } from "@/app/stores/use-auth-store";
 
-function getErrorMessage(error: unknown) {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "response" in error &&
-    typeof error.response === "object" &&
-    error.response !== null &&
-    "data" in error.response &&
-    typeof error.response.data === "object" &&
-    error.response.data !== null &&
-    "detail" in error.response.data &&
-    typeof error.response.data.detail === "string"
-  ) {
-    return error.response.data.detail;
-  }
-  return "Could not sync progress right now. Your device copy is still saved.";
-}
-
 export default function PracticeProgressPage() {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
+  const [localHistoryReady, setLocalHistoryReady] = useState(false);
   const [localAttempts, setLocalAttempts] = useState<LocalSoloPracticeAttempt[]>(
     [],
   );
@@ -47,7 +38,10 @@ export default function PracticeProgressPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    queueMicrotask(() => setLocalAttempts(readLocalSoloPracticeAttempts()));
+    queueMicrotask(() => {
+      setLocalAttempts(readLocalSoloPracticeAttempts());
+      setLocalHistoryReady(true);
+    });
   }, []);
 
   useEffect(() => {
@@ -61,7 +55,7 @@ export default function PracticeProgressPage() {
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setError("Could not load account progress. Your device progress is available below.");
+          setError("We couldn't load your saved progress. Your device history is still here.");
         }
       })
       .finally(() => {
@@ -138,8 +132,10 @@ export default function PracticeProgressPage() {
       }
       setAccountProgress(await playerApi.getPracticeProgress());
       setAccountProgressUserId(user.id);
-    } catch (caught) {
-      setError(getErrorMessage(caught));
+    } catch {
+      setError(
+        "We couldn't save your progress. Your quiz results are still on this device. Try again later.",
+      );
     } finally {
       setSyncing(false);
     }
@@ -159,12 +155,12 @@ export default function PracticeProgressPage() {
     <main className="player-page player-page--narrow practice-progress">
       <header className="player-page__header">
         <div>
-          <span className="player-eyebrow">Learning loop</span>
-          <h1>Your practice progress</h1>
-          <p>Review missed questions, retry them, and see which skills are growing.</p>
+          <span className="player-eyebrow">Your progress</span>
+          <h1>Your learning progress</h1>
+          <p>See the quizzes you have played and the questions you are getting right.</p>
         </div>
         <Link className="player-primary-button" href="/practice">
-          Find a quiz <ArrowRight aria-hidden="true" />
+          Play a quiz <ArrowRight aria-hidden="true" />
         </Link>
       </header>
 
@@ -173,20 +169,34 @@ export default function PracticeProgressPage() {
       <section className="player-section" aria-labelledby="device-progress-title">
         <div className="player-section__heading">
           <div>
-            <span>Saved on this device</span>
+            <span>On this device</span>
             <h2 id="device-progress-title">Your learning history</h2>
           </div>
         </div>
-        <div className="practice-progress__stats">
+        <div
+          className="practice-progress__stats"
+          role="region"
+          aria-label="Your learning history. Swipe sideways to see each card."
+          tabIndex={0}
+        >
           <article>
+            <span className="practice-progress__stat-icon" aria-hidden="true">
+              <Gamepad2 />
+            </span>
             <strong>{visibleAttempts.length}</strong>
             <span>Practice runs</span>
           </article>
           <article>
+            <span className="practice-progress__stat-icon" aria-hidden="true">
+              <BookOpen />
+            </span>
             <strong>{localProgress.questions}</strong>
             <span>Questions reviewed</span>
           </article>
           <article>
+            <span className="practice-progress__stat-icon" aria-hidden="true">
+              <Target />
+            </span>
             <strong>
               {localProgress.questions
                 ? Math.round(
@@ -199,12 +209,16 @@ export default function PracticeProgressPage() {
         </div>
 
         {localProgress.skills.length > 0 ? (
-          <div className="practice-progress__skills" aria-label="Device skill progress">
+          <div
+            className="practice-progress__skills"
+            aria-label="What you are getting better at"
+          >
+            <h3>What you are getting better at</h3>
             {localProgress.skills.map((skill) => (
               <article key={skill.skill}>
                 <div>
                   <strong>{skill.skill}</strong>
-                  <span>{skill.correct}/{skill.attempts} correct</span>
+                  <span>{skill.correct} of {skill.attempts} right</span>
                 </div>
                 <div
                   className="practice-progress__bar"
@@ -219,27 +233,42 @@ export default function PracticeProgressPage() {
               </article>
             ))}
           </div>
-        ) : (
-          <div className="player-empty">
-            <Brain aria-hidden="true" />
-            <h2>Your progress starts with a practice run</h2>
-            <p>Complete a quiz to review your topic and reasoning-skill progress here.</p>
-          </div>
-        )}
+        ) : localHistoryReady ? (
+          visibleAttempts.length === 0 ? (
+            <div className="player-empty">
+              <Brain aria-hidden="true" />
+              <h2>Play your first quiz to start your history</h2>
+              <p>After a quiz, you will see your results and the topics you are learning.</p>
+            </div>
+          ) : (
+            <div className="practice-progress__skills-empty">
+              <h3>Your strengths</h3>
+              <p>
+                Your quiz is saved. Play more quizzes to see which topics you are
+                getting better at.
+              </p>
+            </div>
+          )
+        ) : null}
 
         {visibleAttempts.length > 0 && (
           <div className="practice-progress__history">
-            <h3>Recent device runs</h3>
+            <h3>Recent quizzes</h3>
             {visibleAttempts.slice(0, 12).map((attempt) => (
               <article key={attempt.client_attempt_id}>
                 <div>
                   <strong>{attempt.arena_name}</strong>
                   <span>
-                    {new Date(attempt.completed_at).toLocaleDateString()} ·{" "}
-                    {attempt.correct_answers}/{attempt.total_questions} correct
+                    {new Date(attempt.completed_at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}{" "}
+                    ·{" "}
+                    {attempt.correct_answers} of {attempt.total_questions} right
                   </span>
                 </div>
-                <span>{attempt.score.toLocaleString()} pts</span>
+                <span>{attempt.score.toLocaleString()} points</span>
               </article>
             ))}
           </div>
@@ -250,36 +279,53 @@ export default function PracticeProgressPage() {
         <section className="player-section practice-progress__account" aria-labelledby="account-progress-title">
           <div className="player-section__heading">
             <div>
-              <span>Synced to your account</span>
-              <h2 id="account-progress-title">Across your devices</h2>
+              <span>Saved to your account</span>
+              <h2 id="account-progress-title">Your progress everywhere</h2>
             </div>
           </div>
-          <div className="practice-progress__stats">
+          <div
+            className="practice-progress__stats"
+            role="region"
+            aria-label="Your saved progress. Swipe sideways to see each card."
+            tabIndex={0}
+          >
             <article>
+              <span className="practice-progress__stat-icon" aria-hidden="true">
+                <Gamepad2 />
+              </span>
               <strong>{currentAccountProgress?.total_runs ?? (loadingAccount ? "…" : 0)}</strong>
               <span>Practice runs</span>
             </article>
             <article>
+              <span className="practice-progress__stat-icon" aria-hidden="true">
+                <BookOpen />
+              </span>
               <strong>{currentAccountProgress?.total_questions ?? (loadingAccount ? "…" : 0)}</strong>
               <span>Questions reviewed</span>
             </article>
             <article>
+              <span className="practice-progress__stat-icon" aria-hidden="true">
+                <Target />
+              </span>
               <strong>{currentAccountProgress ? `${accountAccuracy}%` : loadingAccount ? "…" : "0%"}</strong>
               <span>Accuracy</span>
             </article>
           </div>
           {currentAccountProgress?.skills.length ? (
-            <div className="practice-progress__skills" aria-label="Account skill progress">
+            <div
+              className="practice-progress__skills"
+              aria-label="What you are getting better at"
+            >
               {currentAccountProgress.skills.map((skill) => (
                 <article key={skill.skill}>
                   <div>
                     <strong>{skill.skill}</strong>
-                    <span>{skill.correct_answers}/{skill.attempts} correct</span>
+                    <span>{skill.correct_answers} of {skill.attempts} right</span>
                   </div>
                   <div
                     className="practice-progress__bar"
                     role="progressbar"
-                    aria-label={`${skill.skill} account accuracy`}
+                    aria-label={`${skill.skill} progress`}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={skill.accuracy_percentage}
@@ -298,24 +344,24 @@ export default function PracticeProgressPage() {
           >
             {syncing ? <RefreshCw className="practice-progress__spinning" /> : <CloudUpload />}
             {syncing
-              ? "Syncing device runs..."
+              ? "Saving your progress..."
               : syncableAttempts.length
-                ? `Sync ${syncableAttempts.length} device run${syncableAttempts.length === 1 ? "" : "s"}`
-                : "Device runs are synced"}
+                ? `Save ${syncableAttempts.length} quiz result${syncableAttempts.length === 1 ? "" : "s"} to my account`
+                : "Your progress is up to date"}
           </button>
           <p className="practice-progress__privacy">
-            Device runs sync only when you choose this button. Unsent runs stay on this device.
+            Only save progress when you choose. Unsent quiz results stay on this device.
           </p>
         </section>
       ) : hasHydrated ? (
         <section className="practice-progress__signin">
           <CloudUpload aria-hidden="true" />
           <div>
-            <h2>Keep learning across devices</h2>
+            <h2>Take your progress with you</h2>
             <p>
               {user
-                ? "A player account is required to sync. Your device-only runs remain available here."
-                : "Sign in when you are ready. Your device-only guest runs will stay here until you choose to sync them."}
+                ? "A player account lets you save your quiz results and see them on other devices."
+                : "Sign in whenever you are ready. Your quiz results will stay here until you choose to save them."}
             </p>
           </div>
           <Link
@@ -326,7 +372,7 @@ export default function PracticeProgressPage() {
                 : "/login?next=%2Fpractice%2Fprogress"
             }
           >
-            {user ? "Create a player account" : "Sign in to sync"}{" "}
+            {user ? "Create a player account" : "Sign in to save progress"}{" "}
             <ArrowRight aria-hidden="true" />
           </Link>
         </section>
@@ -337,8 +383,8 @@ export default function PracticeProgressPage() {
         <section className="player-section practice-progress__history">
           <div className="player-section__heading">
             <div>
-              <span>Account history</span>
-              <h2>Recent synced runs</h2>
+              <span>Saved to your account</span>
+              <h2>Recent quizzes</h2>
             </div>
           </div>
           {currentAccountProgress.recent_attempts.map((attempt) => (
@@ -346,11 +392,21 @@ export default function PracticeProgressPage() {
               <div>
                 <strong>{attempt.arena_name}</strong>
                 <span>
-                  {new Date(attempt.completed_at).toLocaleDateString()} ·{" "}
-                  {attempt.correct_answers}/{attempt.total_questions} correct · {attempt.timer_mode}
+                {new Date(attempt.completed_at).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}{" "}
+                ·{" "}
+                  {attempt.correct_answers}/{attempt.total_questions} right ·{" "}
+                  {attempt.timer_mode === "timed"
+                    ? "Standard"
+                    : attempt.timer_mode === "relaxed"
+                      ? "Relaxed"
+                      : "Untimed"}
                 </span>
               </div>
-              <span>{attempt.score.toLocaleString()} pts</span>
+              <span>{attempt.score.toLocaleString()} points</span>
             </article>
           ))}
         </section>

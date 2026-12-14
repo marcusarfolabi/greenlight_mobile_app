@@ -771,9 +771,6 @@ function SoloPlayContent() {
           <section className="solo-quiz__card solo-quiz__setup">
             <span className="player-eyebrow">Choose your pace</span>
             <h1>Prepare for {arena.arena_name}</h1>
-            <p className="solo-quiz__setup-hint">
-              Tap or hover a pace to see what suits you.
-            </p>
             <div className="solo-quiz__timer-modes" role="group" aria-label="Practice timer">
               <button
                 className={`solo-quiz__pace-option${hasInteractedWithTimer && timerMode === "timed" ? " is-description-visible" : ""}`}

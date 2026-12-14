@@ -8030,6 +8030,8 @@ a:focus-visible {
   border-color: var(--brand-primary);
   background: var(--brand-primary);
   color: var(--brand-navy);
+  box-shadow: 0 0.3rem 0.9rem
+    color-mix(in srgb, var(--brand-primary) 24%, transparent);
 }
 
 .practice-catalog__grid {
@@ -8040,6 +8042,16 @@ a:focus-visible {
 
 .practice-catalog__grid .category-card {
   min-width: 0;
+  border: 1px solid color-mix(in srgb, var(--brand-primary) 16%, var(--border-medium));
+  border-radius: 1.15rem;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.practice-catalog__grid .category-card:hover {
+  box-shadow: 0 1rem 2rem color-mix(in srgb, var(--brand-navy) 16%, transparent);
+  transform: translateY(-3px);
 }
 
 .practice-catalog__range {
@@ -8066,6 +8078,11 @@ a:focus-visible {
 .practice-catalog__pagination button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.practice-catalog__pagination button {
+  min-height: 3rem;
+  border-radius: 0.9rem;
 }
 
 .practice-catalog__pagination .player-primary-button--secondary {
@@ -11959,9 +11976,14 @@ a:focus-visible {
 }
 
 .practice-progress__stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  min-width: 0;
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.1rem 0.7rem;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
 }
 
 .practice-progress__stats article,
@@ -11974,13 +11996,51 @@ a:focus-visible {
 }
 
 .practice-progress__stats article {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.85rem;
+  --stat-accent: var(--brand-primary);
+
+  position: relative;
+  min-height: 9.5rem;
+  flex: 0 0 min(78vw, 16rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 1rem;
+  border-color: color-mix(in srgb, var(--stat-accent) 32%, var(--border-medium));
+  background: color-mix(in srgb, var(--stat-accent) 12%, var(--background));
+  box-shadow: 0 0.75rem 1.5rem color-mix(in srgb, var(--brand-navy) 8%, transparent);
+  scroll-snap-align: start;
+}
+
+.practice-progress__stats article:nth-child(2) {
+  --stat-accent: #38bdf8;
+}
+
+.practice-progress__stats article:nth-child(3) {
+  --stat-accent: #f97316;
 }
 
 .practice-progress__stats strong {
-  font-size: 1.15rem;
+  margin-top: auto;
+  color: var(--foreground);
+  font-size: 2rem;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.practice-progress__stats .practice-progress__stat-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--stat-accent) 18%, transparent);
+  color: var(--stat-accent);
+}
+
+.practice-progress__stat-icon svg {
+  width: 1.3rem;
+  height: 1.3rem;
 }
 
 .practice-progress__stats span,
@@ -11993,6 +12053,31 @@ a:focus-visible {
 .practice-progress__skills {
   display: grid;
   gap: 0.6rem;
+}
+
+.practice-progress__skills h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.practice-progress__skills-empty {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.9rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 1rem;
+  background: var(--background);
+}
+
+.practice-progress__skills-empty h3,
+.practice-progress__skills-empty p {
+  margin: 0;
+}
+
+.practice-progress__skills-empty p {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.55;
 }
 
 .practice-progress__skills article {
@@ -12097,6 +12182,20 @@ a:focus-visible {
   margin: 0;
   color: var(--color-destructive);
   font-size: 0.78rem;
+}
+
+@media (min-width: 640px) {
+  .practice-progress__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+    padding: 0;
+  }
+
+  .practice-progress__stats article {
+    min-width: 0;
+    min-height: 8.5rem;
+  }
 }
 
 .player-empty h2,

@@ -49,7 +49,7 @@ function PracticeCatalogContent() {
           (category) => category.slug === categorySlug,
         );
         if (categorySlug !== ALL_CATEGORY_SLUG && !selected) {
-          setError("This category is no longer available.");
+          setError("This topic isn't available now. Choose another topic.");
           return;
         }
 
@@ -72,7 +72,7 @@ function PracticeCatalogContent() {
         setHasNextPage(arenas.length > PAGE_SIZE);
       } catch {
         if (!active || controller.signal.aborted) return;
-        setError("Could not load quizzes. Check your connection and try again.");
+        setError("We couldn't load the quizzes. Check your connection and try again.");
       } finally {
         if (active) setLoading(false);
       }
@@ -101,24 +101,24 @@ function PracticeCatalogContent() {
 
   const heading =
     categorySlug === ALL_CATEGORY_SLUG
-      ? "All public quizzes"
+      ? "All practice quizzes"
       : selectedCategory?.name || "Practice quizzes";
 
   return (
     <main id="practice-catalog" className="player-page practice-catalog">
       <header className="player-page__header practice-catalog__header">
         <div>
-          <span className="player-eyebrow">Practice library</span>
+          <span className="player-eyebrow">Practice</span>
           <h1>{heading}</h1>
-          <p>Pick a subject and play at your own pace.</p>
+          <p>Choose a topic, then tap a quiz to play.</p>
         </div>
         <Link className="practice-catalog__back" href="/#quiz-categories">
           <ArrowLeft aria-hidden="true" />
-          Back to discovery
+          Back
         </Link>
       </header>
 
-      <nav className="practice-catalog__categories" aria-label="Quiz categories">
+      <nav className="practice-catalog__categories" aria-label="Topics">
         <button
           type="button"
           className={
@@ -129,7 +129,7 @@ function PracticeCatalogContent() {
           aria-pressed={categorySlug === ALL_CATEGORY_SLUG}
           onClick={() => selectCategory(ALL_CATEGORY_SLUG)}
         >
-          All subjects
+          All topics
         </button>
         {categories.map((category) => (
           <button
@@ -150,7 +150,7 @@ function PracticeCatalogContent() {
 
       {loading ? (
         <p className="category-discovery__status" role="status">
-          Loading quizzes...
+          Finding quizzes...
         </p>
       ) : error ? (
         <div className="practice-catalog__message" role="alert">
@@ -168,12 +168,12 @@ function PracticeCatalogContent() {
         <div className="practice-catalog__message">
           <BookOpen aria-hidden="true" />
           <h2>No quizzes here yet</h2>
-          <p>Choose another category or check back later.</p>
+          <p>Choose another topic or come back later.</p>
         </div>
       ) : (
         <>
           <p className="practice-catalog__range" aria-live="polite">
-            Showing {page * PAGE_SIZE + 1}–{page * PAGE_SIZE + quizzes.length}
+            Quizzes {page * PAGE_SIZE + 1}–{page * PAGE_SIZE + quizzes.length}
           </p>
           <div className="practice-catalog__grid">
             {quizzes.map((quiz, index) => (
@@ -209,10 +209,10 @@ function PracticeCatalogContent() {
               type="button"
               disabled={page === 0}
               onClick={() => movePage(page - 1)}
-              aria-label="Show previous 10 quizzes"
+              aria-label="Show previous quizzes"
             >
               <ArrowLeft aria-hidden="true" />
-              Previous 10
+              Previous
             </button>
             <span aria-live="polite">Page {page + 1}</span>
             <button
@@ -220,9 +220,9 @@ function PracticeCatalogContent() {
               type="button"
               disabled={!hasNextPage}
               onClick={() => movePage(page + 1)}
-              aria-label="Show next 10 quizzes"
+              aria-label="Show more quizzes"
             >
-              Next 10
+              More quizzes
               <ArrowRight aria-hidden="true" />
             </button>
           </nav>
