@@ -25,7 +25,7 @@ export interface AuthResponse {
 }
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8002/v1",
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1",
   timeout: 15000,
   headers: {
     "Content-Type": "application/json",
