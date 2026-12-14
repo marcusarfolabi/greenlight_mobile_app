@@ -607,6 +607,10 @@ function SoloPlayContent() {
 
   const continueQuiz = () => {
     if (!arena || (!timedOut && selectedAnswer === null)) return;
+    countdownSoundRef.current?.pause();
+    if (countdownSoundRef.current) {
+      countdownSoundRef.current.currentTime = 0;
+    }
     correctAnswerSoundRef.current?.pause();
     if (correctAnswerSoundRef.current) {
       correctAnswerSoundRef.current.currentTime = 0;

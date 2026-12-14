@@ -228,6 +228,10 @@ function QuizContent() {
     }
     podiumSoundRef.current?.pause();
     if (podiumSoundRef.current) podiumSoundRef.current.currentTime = 0;
+    countdownSoundRef.current?.pause();
+    if (countdownSoundRef.current) {
+      countdownSoundRef.current.currentTime = 0;
+    }
     answerResultSoundPlayedRef.current = false;
   }, []);
 
