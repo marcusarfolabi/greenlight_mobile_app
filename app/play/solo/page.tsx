@@ -22,6 +22,16 @@ import {
 } from "@/app/lib/player-api";
 import { useAuthStore } from "@/app/stores/use-auth-store";
 
+const STANDARD_TIME_LIMIT_SECONDS = 15;
+const RELAXED_TIME_LIMIT_SECONDS = 30;
+
+function getTimerLimit(mode: SoloPracticeTimerMode): number | null {
+  if (mode === "untimed") return null;
+  return mode === "relaxed"
+    ? RELAXED_TIME_LIMIT_SECONDS
+    : STANDARD_TIME_LIMIT_SECONDS;
+}
+
 function createAttemptId() {
   return crypto.randomUUID();
 }
@@ -318,13 +328,7 @@ function SoloPlayContent() {
   }, [accessCode]);
 
   const question = roundQuestions[questionIndex];
-  const activeTimeLimit = question
-    ? timerMode === "untimed"
-      ? null
-      : timerMode === "relaxed"
-        ? 30
-        : question.time_limit_seconds
-    : null;
+  const activeTimeLimit = question ? getTimerLimit(timerMode) : null;
 
   useEffect(() => {
     if (initialCountdown === null) return;
@@ -610,13 +614,7 @@ function SoloPlayContent() {
     setAnswerPoints(0);
     setElapsedQuestionSeconds(0);
     setTimedOut(false);
-    setTimeRemaining(
-      timerMode === "untimed"
-        ? 0
-        : timerMode === "relaxed"
-          ? 30
-          : roundQuestions[nextIndex].time_limit_seconds,
-    );
+    setTimeRemaining(getTimerLimit(timerMode) ?? 0);
     countdownSoundPlayedRef.current = false;
     timeoutSoundPlayedRef.current = false;
   };
@@ -633,13 +631,7 @@ function SoloPlayContent() {
     setElapsedQuestionSeconds(0);
     setHasStarted(true);
     setInitialCountdown(3);
-    setTimeRemaining(
-      timerMode === "untimed"
-        ? 0
-        : timerMode === "relaxed"
-          ? 30
-          : roundQuestions[0].time_limit_seconds,
-    );
+    setTimeRemaining(getTimerLimit(timerMode) ?? 0);
   };
 
   const retryMissedQuestions = () => {
@@ -668,13 +660,7 @@ function SoloPlayContent() {
     setFinished(false);
     setHasStarted(true);
     setInitialCountdown(null);
-    setTimeRemaining(
-      timerMode === "untimed"
-        ? 0
-        : timerMode === "relaxed"
-          ? 30
-          : missedQuestions[0].time_limit_seconds,
-    );
+    setTimeRemaining(getTimerLimit(timerMode) ?? 0);
     countdownSoundPlayedRef.current = false;
     timeoutSoundPlayedRef.current = false;
   };
@@ -776,8 +762,8 @@ function SoloPlayContent() {
             <span className="player-eyebrow">Choose your pace</span>
             <h1>Prepare for {arena.arena_name}</h1>
             <p>
-              Pick a timer that works for you. Untimed practice keeps full points
-              available without rewarding speed.
+              Standard gives you 15 seconds per question; relaxed gives you 30.
+              Untimed practice keeps full points available without rewarding speed.
             </p>
             <div className="solo-quiz__timer-modes" role="group" aria-label="Practice timer">
               <button
@@ -786,7 +772,7 @@ function SoloPlayContent() {
                 onClick={() => setTimerMode("timed")}
               >
                 <strong>Standard</strong>
-                <span>{roundQuestions[0]?.time_limit_seconds ?? 15}s per question</span>
+                <span>15 seconds per question</span>
               </button>
               <button
                 type="button"
