@@ -3,7 +3,16 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Check, ChevronRight, Crown, Trophy, X } from "lucide-react";
+import {
+  Brain,
+  Check,
+  ChevronRight,
+  Clock3,
+  Crown,
+  Trophy,
+  X,
+  Zap,
+} from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
 import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
@@ -136,6 +145,7 @@ function SoloPlayContent() {
   const [initialCountdown, setInitialCountdown] = useState<number | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
   const [timerMode, setTimerMode] = useState<SoloPracticeTimerMode>("timed");
+  const [hasInteractedWithTimer, setHasInteractedWithTimer] = useState(false);
   const [roundType, setRoundType] = useState<"full" | "retry_missed">("full");
   const [sourceAttemptId, setSourceAttemptId] = useState<string | undefined>();
   const [clientAttemptId, setClientAttemptId] = useState("");
@@ -761,34 +771,84 @@ function SoloPlayContent() {
           <section className="solo-quiz__card solo-quiz__setup">
             <span className="player-eyebrow">Choose your pace</span>
             <h1>Prepare for {arena.arena_name}</h1>
-            <p>
-              Standard gives you 15 seconds per question; relaxed gives you 30.
-              Untimed practice keeps full points available without rewarding speed.
+            <p className="solo-quiz__setup-hint">
+              Tap or hover a pace to see what suits you.
             </p>
             <div className="solo-quiz__timer-modes" role="group" aria-label="Practice timer">
               <button
+                className={`solo-quiz__pace-option${hasInteractedWithTimer && timerMode === "timed" ? " is-description-visible" : ""}`}
+                data-mode="timed"
                 type="button"
                 aria-pressed={timerMode === "timed"}
-                onClick={() => setTimerMode("timed")}
+                aria-describedby="solo-pace-standard-description"
+                onClick={() => {
+                  setTimerMode("timed");
+                  setHasInteractedWithTimer(true);
+                }}
               >
-                <strong>Standard</strong>
-                <span>15 seconds per question</span>
+                <span className="solo-quiz__pace-icon" aria-hidden="true">
+                  <Zap />
+                </span>
+                <span className="solo-quiz__pace-copy">
+                  <strong>Standard</strong>
+                  <span
+                    className="solo-quiz__pace-description"
+                    id="solo-pace-standard-description"
+                  >
+                    15 seconds per question. A quick, focused challenge.
+                  </span>
+                </span>
+                {timerMode === "timed" && <Check aria-hidden="true" />}
               </button>
               <button
+                className={`solo-quiz__pace-option${hasInteractedWithTimer && timerMode === "relaxed" ? " is-description-visible" : ""}`}
+                data-mode="relaxed"
                 type="button"
                 aria-pressed={timerMode === "relaxed"}
-                onClick={() => setTimerMode("relaxed")}
+                aria-describedby="solo-pace-relaxed-description"
+                onClick={() => {
+                  setTimerMode("relaxed");
+                  setHasInteractedWithTimer(true);
+                }}
               >
-                <strong>Relaxed</strong>
-                <span>30 seconds per question</span>
+                <span className="solo-quiz__pace-icon" aria-hidden="true">
+                  <Clock3 />
+                </span>
+                <span className="solo-quiz__pace-copy">
+                  <strong>Relaxed</strong>
+                  <span
+                    className="solo-quiz__pace-description"
+                    id="solo-pace-relaxed-description"
+                  >
+                    30 seconds per question. More time to read and reason.
+                  </span>
+                </span>
+                {timerMode === "relaxed" && <Check aria-hidden="true" />}
               </button>
               <button
+                className={`solo-quiz__pace-option${hasInteractedWithTimer && timerMode === "untimed" ? " is-description-visible" : ""}`}
+                data-mode="untimed"
                 type="button"
                 aria-pressed={timerMode === "untimed"}
-                onClick={() => setTimerMode("untimed")}
+                aria-describedby="solo-pace-untimed-description"
+                onClick={() => {
+                  setTimerMode("untimed");
+                  setHasInteractedWithTimer(true);
+                }}
               >
-                <strong>Untimed</strong>
-                <span>Think at your own pace</span>
+                <span className="solo-quiz__pace-icon" aria-hidden="true">
+                  <Brain />
+                </span>
+                <span className="solo-quiz__pace-copy">
+                  <strong>Untimed</strong>
+                  <span
+                    className="solo-quiz__pace-description"
+                    id="solo-pace-untimed-description"
+                  >
+                    No clock or speed pressure. Earn full points at your own pace.
+                  </span>
+                </span>
+                {timerMode === "untimed" && <Check aria-hidden="true" />}
               </button>
             </div>
 
