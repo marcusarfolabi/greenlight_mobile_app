@@ -68,6 +68,68 @@ export type SoloPracticeProgress = {
   recent_attempts: SoloPracticeAttemptResponse[];
 };
 
+export type DailyChallengeSummary = {
+  id: string;
+  challenge_date: string;
+  title: string;
+  question_count: number;
+  can_play: boolean;
+  attempt_id: string | null;
+  attempt_status: string | null;
+  score: number | null;
+  correct_answers: number | null;
+};
+
+export type DailyChallengeQuestion = {
+  question_index: number;
+  prompt_text: string;
+  options: string[];
+  time_limit_seconds: number;
+  point_value: number;
+};
+
+export type DailyChallengeAnswerFeedback = {
+  question_index: number;
+  correct: boolean;
+  timed_out: boolean;
+  correct_option_index: number;
+  explanation: string | null;
+  points_earned: number;
+};
+
+export type DailyChallengeAttempt = {
+  attempt_id: string;
+  challenge_date: string;
+  status: "in_progress" | "completed";
+  current_question_index: number;
+  total_questions: number;
+  score: number;
+  correct_answers: number;
+  leaderboard_opt_in: boolean;
+  question_started_at: string | null;
+  current_question: DailyChallengeQuestion | null;
+  last_answer: DailyChallengeAnswerFeedback | null;
+  leaderboard_rank: number | null;
+};
+
+export type DailyChallengeLeaderboardEntry = {
+  rank: number;
+  display_name: string;
+  score: number;
+  correct_answers: number;
+  total_questions: number;
+  completed_at: string;
+};
+
+export type DailyChallengeLeaderboard = {
+  challenge_date: string;
+  entries: DailyChallengeLeaderboardEntry[];
+};
+
+type DailyChallengeTodayResponse = {
+  challenge: DailyChallengeSummary | null;
+};
+
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1",
   timeout: 15000,
@@ -118,6 +180,71 @@ export const playerApi = {
     const { data } = await api.get<SoloPracticeProgress>("/practice/progress", {
       signal,
     });
+    return data;
+  },
+  async getTodayDailyChallenge(signal?: AbortSignal) {
+    const { data } = await api.get<DailyChallengeTodayResponse>(
+      "/daily-challenges/today",
+      { signal },
+    );
+    return data.challenge;
+  },
+  async getDailyChallenge(challengeDate: string, signal?: AbortSignal) {
+    const { data } = await api.get<DailyChallengeTodayResponse>(
+      `/daily-challenges/${encodeURIComponent(challengeDate)}`,
+      { signal },
+    );
+    return data.challenge;
+  },
+  async getDailyChallengeLeaderboard(
+    challengeDate: string,
+    signal?: AbortSignal,
+  ) {
+    const { data } = await api.get<DailyChallengeLeaderboard>(
+      `/daily-challenges/${encodeURIComponent(challengeDate)}/leaderboard`,
+      { signal },
+    );
+    return data;
+  },
+  async startDailyChallenge(
+    challengeDate: string,
+    ageConfirmed: boolean,
+    leaderboardOptIn: boolean,
+  ) {
+    const { data } = await api.post<DailyChallengeAttempt>(
+      `/daily-challenges/${encodeURIComponent(challengeDate)}/attempts`,
+      {
+        age_confirmed: ageConfirmed,
+        leaderboard_opt_in: leaderboardOptIn,
+      },
+    );
+    return data;
+  },
+  async getDailyChallengeAttempt(attemptId: string, signal?: AbortSignal) {
+    const { data } = await api.get<DailyChallengeAttempt>(
+      `/daily-challenges/attempts/${encodeURIComponent(attemptId)}`,
+      { signal },
+    );
+    return data;
+  },
+  async answerDailyChallengeQuestion(
+    attemptId: string,
+    questionIndex: number,
+    selectedOptionIndex: number | null,
+  ) {
+    const { data } = await api.post<DailyChallengeAttempt>(
+      `/daily-challenges/attempts/${encodeURIComponent(attemptId)}/answers`,
+      {
+        question_index: questionIndex,
+        selected_option_index: selectedOptionIndex,
+      },
+    );
+    return data;
+  },
+  async startNextDailyChallengeQuestion(attemptId: string) {
+    const { data } = await api.post<DailyChallengeAttempt>(
+      `/daily-challenges/attempts/${encodeURIComponent(attemptId)}/next`,
+    );
     return data;
   },
 };

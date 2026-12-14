@@ -3,7 +3,13 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, BookOpen, RotateCw } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  RotateCw,
+} from "lucide-react";
 import { hostApi, type ArenaCategory } from "@/app/lib/host-api";
 import { playerApi, type PlayerArena } from "@/app/lib/player-api";
 
@@ -117,6 +123,17 @@ function PracticeCatalogContent() {
           Back
         </Link>
       </header>
+
+      <Link className="daily-challenge-promo" href="/daily-challenge">
+        <span className="daily-challenge-promo__icon" aria-hidden="true">
+          <CalendarDays />
+        </span>
+        <span className="daily-challenge-promo__copy">
+          <strong>Try the daily challenge</strong>
+          <span>A new shared quiz, with an optional public leaderboard.</span>
+        </span>
+        <ArrowRight className="daily-challenge-promo__arrow" aria-hidden="true" />
+      </Link>
 
       <nav className="practice-catalog__categories" aria-label="Topics">
         <button
