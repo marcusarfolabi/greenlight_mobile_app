@@ -6,34 +6,39 @@ import { ChevronDown, MessageCircle } from "lucide-react";
 
 const faqs = [
   {
-    question: "How do I know there won't be any lag?",
+    question: "What does GreenLight Quiz let my team do?",
     answer:
-      "Greenlight is built for split-second moments. Every player sees the same question and every timer runs in sync, whether they are in the same room or across the world.",
+      "Hosts create quiz arenas and run live multiplayer rounds. Participants join with a room code, while anyone can browse public quizzes and practice solo with timed, relaxed, or untimed play.",
   },
   {
-    question: "Will this keep my audience's attention?",
+    question: "Is the homepage's “LIVE ROUND” a real game?",
     answer:
-      "Yes. Fast rounds, live rankings, and a dramatic five-second countdown turn a regular quiz into a show players cannot look away from.",
+      "No. The animated “LIVE ROUND” on the homepage is an illustrative demo. It is not a live arena, real participant activity, or a performance benchmark.",
   },
   {
-    question: "Can I reward winners instantly?",
+    question: "Does GreenLight provide or guarantee real-money rewards?",
     answer:
-      "You can set up winner payouts and prizes for the final podium. That turns every win from a simple high-five into something players will remember.",
+      "No reward or payment is automatic or guaranteed by GreenLight. A host can configure eligible finishing positions to submit payout details and decides any amount; the app does not calculate or guarantee it. Confirm the arrangement directly with the host before submitting banking information.",
   },
   {
-    question: "Can it handle thousands of players?",
+    question: "How many people can join an arena, and is lag-free play guaranteed?",
     answer:
-      "The platform is designed to scale from a private team to a large live event. You stay focused on hosting while the arena handles the crowd.",
+      "Player limits depend on the plan shown in your account. We do not publish a verified load-test result or guarantee latency-free play; performance can vary with the plan, network, and devices. Confirm the per-arena limit and test your expected setup before a high-stakes event. Contact sales for planning help.",
   },
   {
-    question: "Can I customize it for my brand?",
+    question: "What can I customize for my organization?",
     answer:
-      "You can customize colors, branding, themes, and quiz content so the full experience feels like it belongs to your organization.",
+      "Workspace settings currently include a brand name, brand color, public-profile visibility, and arena display options. Available plan features and limits vary; ask us to confirm a specific branding requirement before purchase.",
   },
   {
-    question: "Can I control the game while it is running?",
+    question: "Does GreenLight claim FERPA, COPPA, or a security certification?",
     answer:
-      "The host has master controls to start rounds, pause play, manage the leaderboard, and guide the energy of the whole arena.",
+      "This FAQ does not make a FERPA or COPPA compliance or security-certification claim. GreenLight's terms do not permit anyone under 13 to participate, including with adult or school supervision. Before school use or entering student information, request a written review of applicable terms and safeguards from GreenLight and your institution.",
+  },
+  {
+    question: "What should a decision-maker confirm before rollout?",
+    answer:
+      "Confirm your plan's per-arena player limit, the features included, your event's network and device setup, and any privacy or school requirements. For a large or consequential event, run a representative test rather than relying on an illustrative homepage demo.",
   },
 ] as const;
 
@@ -46,11 +51,14 @@ export function FAQ() {
       <div className="landing-faq__glow" aria-hidden="true" />
       <div className="landing-faq__inner">
         <div className="landing-faq__heading">
-          <p>Answers before you play</p>
+          <p>For hosts, teams, and decision-makers</p>
           <h2 id="faq-heading">
-            Frequently Asked <span>Questions</span>
+            Before you <span>launch</span>
           </h2>
-          <span>Everything you need to start your first live session.</span>
+          <span>
+            Clear answers about the product, event limits, rewards, and school
+            use.
+          </span>
         </div>
 
         <div className="landing-faq__list">
@@ -59,7 +67,7 @@ export function FAQ() {
 
             return (
               <motion.div
-                id="faq-support"
+                id={`faq-item-${index}`}
                 className={`landing-faq__item${isOpen ? " landing-faq__item--open" : ""}`}
                 key={faq.question}
                 initial={reduceMotion ? false : { opacity: 0, y: 12 }}
@@ -112,10 +120,10 @@ export function FAQ() {
             <MessageCircle size={24} />
           </span>
           <div>
-            <h3>Still have questions?</h3>
-            <p>Our team is ready to help you host.</p>
+            <h3>Planning a team or school rollout?</h3>
+            <p>Confirm capacity, plan details, and school-use requirements before launch.</p>
           </div>
-          <a href="mailto:hello@greenlightquiz.com">Chat with us</a>
+          <a href="mailto:sales@greenlightquiz.com">Contact our team</a>
         </motion.div>
       </div>
     </section>
