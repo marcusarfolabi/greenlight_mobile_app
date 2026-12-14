@@ -1,20 +1,26 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { UseCaseLandingPage } from "@/app/components/marketing/UseCaseLandingPage";
+import {
+  getUseCaseMetadata,
+  getUseCaseSlugs,
+} from "@/app/lib/use-case-pages";
 
-const slugs = ["teachers", "games", "assessment", "lessons"] as const;
+type SchoolPageProps = {
+  params: Promise<{ slug: string }>;
+};
 
 export function generateStaticParams() {
-  return slugs.map((slug) => ({ slug }));
+  return getUseCaseSlugs("school").map((slug) => ({ slug }));
 }
 
-export default async function SchoolPage({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({
+  params,
+}: SchoolPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const title = slug.replace(/(^|-)(\w)/g, (_, __, letter: string) => letter.toUpperCase());
-  return (
-    <main id={`school-${slug}`} className="marketing-fallback">
-      <span>GREENLIGHT QUIZ FOR SCHOOL</span>
-      <h1>{title}</h1>
-      <p>Classroom and student engagement tools for every academic tier.</p>
-      <Link href="/">Back to home</Link>
-    </main>
-  );
+  return getUseCaseMetadata("school", slug);
+}
+
+export default async function SchoolPage({ params }: SchoolPageProps) {
+  const { slug } = await params;
+  return <UseCaseLandingPage group="school" slug={slug} />;
 }

@@ -1,20 +1,26 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { UseCaseLandingPage } from "@/app/components/marketing/UseCaseLandingPage";
+import {
+  getUseCaseMetadata,
+  getUseCaseSlugs,
+} from "@/app/lib/use-case-pages";
 
-const slugs = ["presentations", "training", "onboarding", "icebreakers"] as const;
+type WorkPageProps = {
+  params: Promise<{ slug: string }>;
+};
 
 export function generateStaticParams() {
-  return slugs.map((slug) => ({ slug }));
+  return getUseCaseSlugs("work").map((slug) => ({ slug }));
 }
 
-export default async function WorkPage({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({
+  params,
+}: WorkPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const title = slug.replace(/(^|-)(\w)/g, (_, __, letter: string) => letter.toUpperCase());
-  return (
-    <main id={`work-${slug}`} className="marketing-fallback">
-      <span>GREENLIGHT QUIZ FOR WORK</span>
-      <h1>{title}</h1>
-      <p>Interactive training and team engagement tools for modern workplaces.</p>
-      <Link href="/">Back to home</Link>
-    </main>
-  );
+  return getUseCaseMetadata("work", slug);
+}
+
+export default async function WorkPage({ params }: WorkPageProps) {
+  const { slug } = await params;
+  return <UseCaseLandingPage group="work" slug={slug} />;
 }

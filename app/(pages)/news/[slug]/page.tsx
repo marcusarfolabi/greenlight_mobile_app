@@ -84,7 +84,7 @@ export default async function NewsDetail({ params }: { params: Promise<{ slug: s
   return (
     <main id={`news-${item.slug}`} className="marketing-page marketing-page--article">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
-      <header id={`news-${item.slug}-header`} className="marketing-hero"><span className="marketing-eyebrow">Greenlight News</span><h1>{item.title}</h1>{item.summary && <p>{item.summary}</p>}</header>
+      <header id={`news-${item.slug}-header`} className="marketing-hero"><span className="marketing-eyebrow">Greenlight News</span><h1>{item.title}</h1><p>{item.summary || "Read the latest update from Greenlight Quiz."}</p></header>
       {item.content && <article id={`news-${item.slug}-content`} className="news-article" dangerouslySetInnerHTML={{ __html: item.content }} />}
     </main>
   );

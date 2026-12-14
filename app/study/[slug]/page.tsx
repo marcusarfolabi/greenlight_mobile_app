@@ -1,20 +1,26 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { UseCaseLandingPage } from "@/app/components/marketing/UseCaseLandingPage";
+import {
+  getUseCaseMetadata,
+  getUseCaseSlugs,
+} from "@/app/lib/use-case-pages";
 
-const slugs = ["flashcards", "groups", "practice", "prep"] as const;
+type StudyPageProps = {
+  params: Promise<{ slug: string }>;
+};
 
 export function generateStaticParams() {
-  return slugs.map((slug) => ({ slug }));
+  return getUseCaseSlugs("study").map((slug) => ({ slug }));
 }
 
-export default async function StudyPage({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({
+  params,
+}: StudyPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const title = slug.replace(/(^|-)(\w)/g, (_, __, letter: string) => letter.toUpperCase());
-  return (
-    <main id={`study-${slug}`} className="marketing-fallback">
-      <span>GREENLIGHT QUIZ FOR STUDY</span>
-      <h1>{title}</h1>
-      <p>Self-paced practice, flashcards, study groups, and exam preparation.</p>
-      <Link href="/">Back to home</Link>
-    </main>
-  );
+  return getUseCaseMetadata("study", slug);
+}
+
+export default async function StudyPage({ params }: StudyPageProps) {
+  const { slug } = await params;
+  return <UseCaseLandingPage group="study" slug={slug} />;
 }

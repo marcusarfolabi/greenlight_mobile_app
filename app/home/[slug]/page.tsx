@@ -1,20 +1,26 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { UseCaseLandingPage } from "@/app/components/marketing/UseCaseLandingPage";
+import {
+  getUseCaseMetadata,
+  getUseCaseSlugs,
+} from "@/app/lib/use-case-pages";
 
-const slugs = ["family", "friends", "birthdays", "celebrations"] as const;
+type HomePageProps = {
+  params: Promise<{ slug: string }>;
+};
 
 export function generateStaticParams() {
-  return slugs.map((slug) => ({ slug }));
+  return getUseCaseSlugs("home").map((slug) => ({ slug }));
 }
 
-export default async function HomePage({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({
+  params,
+}: HomePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const title = slug.replace(/(^|-)(\w)/g, (_, __, letter: string) => letter.toUpperCase());
-  return (
-    <main id={`home-${slug}`} className="marketing-fallback">
-      <span>GREENLIGHT QUIZ AT HOME</span>
-      <h1>{title}</h1>
-      <p>Family game nights, friendly trivia, and social celebrations.</p>
-      <Link href="/">Back to home</Link>
-    </main>
-  );
+  return getUseCaseMetadata("home", slug);
+}
+
+export default async function HomePage({ params }: HomePageProps) {
+  const { slug } = await params;
+  return <UseCaseLandingPage group="home" slug={slug} />;
 }

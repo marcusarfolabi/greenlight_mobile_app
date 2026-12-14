@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 const sections = [
   ["acceptance", "Acceptance of Terms", "These terms govern access to GreenLight, including room configurations, live trivia, quiz portals, and dashboards. By signing up or participating in a match, you agree to comply with these terms."],
-  ["eligibility", "Eligibility & Account Security", "Users under 13 may participate only with guidance from a parent, guardian, or educational authority. You are responsible for protecting your password, account, and integrations."],
+  ["eligibility", "Eligibility & Account Security", "You must be at least 13 to create an account or participate. GreenLight does not currently provide a parent-managed or school-authorized under-13 account flow, and adult or school supervision does not permit under-13 use. You are responsible for protecting your password, account, and integrations."],
   ["usage", "Platform Conduct & Hosting", "Do not use automated bots or scripts, inappropriate player names, service flooding, institutional spoofing, or attempts to scrape or reverse-engineer platform systems."],
   ["content", "User Content & Intellectual Property", "When you create questions or upload media, you grant GreenLight permission to display that content for gameplay. You remain responsible for ensuring it does not violate third-party rights."],
   ["subscriptions", "Subscriptions & Payments", "Premium licenses and advanced reports may require payment. Subscriptions renew unless cancelled and all fees are generally non-refundable unless required by law."],
