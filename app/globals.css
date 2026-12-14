@@ -7587,9 +7587,16 @@ a:focus-visible {
   border: 1px solid var(--border-subtle);
   border-radius: 1.25rem;
   background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  color: inherit;
   box-shadow: 0 0.8rem 2rem
     color-mix(in srgb, var(--brand-navy) 8%, transparent);
   scroll-snap-align: start;
+  text-decoration: none;
+}
+
+.category-card:focus-visible {
+  outline: 3px solid var(--brand-primary);
+  outline-offset: 3px;
 }
 
 .category-card__visual {

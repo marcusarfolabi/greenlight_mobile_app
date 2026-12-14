@@ -4,6 +4,9 @@ export type PlayerArena = {
   id: string;
   arena_name: string;
   category?: string;
+  category_id?: number | null;
+  category_name?: string | null;
+  creator_name?: string | null;
   is_public: boolean;
   access_code?: number;
   total_players: number;
