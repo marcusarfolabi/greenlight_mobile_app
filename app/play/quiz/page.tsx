@@ -94,7 +94,9 @@ function QuizContent() {
   const stopHeartbeatRef = useRef<(() => void) | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
+  const correctAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
   const scoreboardSoundRef = useRef<HTMLAudioElement | null>(null);
+  const podiumSoundRef = useRef<HTMLAudioElement | null>(null);
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
   const revealSoundRef = useRef<HTMLAudioElement | null>(null);
   const waitingMusicRef = useRef<HTMLAudioElement | null>(null);
@@ -102,7 +104,9 @@ function QuizContent() {
   const lastTypingClickAtRef = useRef(0);
   const previousScoreboardVisibleRef = useRef(false);
   const countdownSoundPlayedRef = useRef(false);
+  const correctAnswerSoundPlayedRef = useRef(false);
   const revealSoundPlayedRef = useRef(false);
+  const podiumSoundPlayedRef = useRef(false);
   const confettiTimeoutRef = useRef<number | null>(null);
   const soundMutedRef = useRef(soundMuted);
   const volumeRef = useRef(volume);
@@ -138,7 +142,9 @@ function QuizContent() {
   useEffect(() => {
     volumeRef.current = volume;
     if (answerSoundRef.current) answerSoundRef.current.volume = 0.42 * volume / 100;
+    if (correctAnswerSoundRef.current) correctAnswerSoundRef.current.volume = 0.65 * volume / 100;
     if (scoreboardSoundRef.current) scoreboardSoundRef.current.volume = 0.58 * volume / 100;
+    if (podiumSoundRef.current) podiumSoundRef.current.volume = 0.65 * volume / 100;
     if (countdownSoundRef.current) countdownSoundRef.current.volume = 0.6 * volume / 100;
     if (revealSoundRef.current) revealSoundRef.current.volume = 0.2 * volume / 100;
     if (waitingMusicRef.current) waitingMusicRef.current.volume = 0.08 * volume / 100;
@@ -166,7 +172,9 @@ function QuizContent() {
         confettiTimeoutRef.current = null;
       }
       answerSoundRef.current?.pause();
+      correctAnswerSoundRef.current?.pause();
       scoreboardSoundRef.current?.pause();
+      podiumSoundRef.current?.pause();
       countdownSoundRef.current?.pause();
       revealSoundRef.current?.pause();
       waitingMusicRef.current?.pause();
@@ -189,6 +197,40 @@ function QuizContent() {
     },
     [soundMuted, volume],
   );
+
+  const playCorrectAnswerSound = useCallback(() => {
+    if (soundMutedRef.current || correctAnswerSoundPlayedRef.current) return;
+    correctAnswerSoundPlayedRef.current = true;
+    if (!correctAnswerSoundRef.current) {
+      correctAnswerSoundRef.current = new Audio(
+        "/audios/correct_answer_clapping.mp3",
+      );
+    }
+    correctAnswerSoundRef.current.currentTime = 0;
+    correctAnswerSoundRef.current.volume = 0.65 * volumeRef.current / 100;
+    void correctAnswerSoundRef.current.play().catch(() => undefined);
+  }, []);
+
+  const stopClappingSounds = useCallback(() => {
+    correctAnswerSoundRef.current?.pause();
+    if (correctAnswerSoundRef.current) {
+      correctAnswerSoundRef.current.currentTime = 0;
+    }
+    podiumSoundRef.current?.pause();
+    if (podiumSoundRef.current) podiumSoundRef.current.currentTime = 0;
+    correctAnswerSoundPlayedRef.current = false;
+  }, []);
+
+  const playPodiumSound = useCallback(() => {
+    if (soundMutedRef.current || podiumSoundPlayedRef.current) return;
+    podiumSoundPlayedRef.current = true;
+    if (!podiumSoundRef.current) {
+      podiumSoundRef.current = new Audio("/audios/podium_clapping.mp3");
+    }
+    podiumSoundRef.current.currentTime = 0;
+    podiumSoundRef.current.volume = 0.65 * volumeRef.current / 100;
+    void podiumSoundRef.current.play().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (!pin || arenaConcluded) {
@@ -267,6 +309,7 @@ function QuizContent() {
             message.type === "game_state_sync" &&
             message.payload?.current_question
           ) {
+            stopClappingSounds();
             const index = message.payload.question_index || 0;
             const question = message.payload.current_question;
             setQuestionIndex(index);
@@ -274,6 +317,7 @@ function QuizContent() {
             setSelectedAnswer(null);
             setAnswerFeedback(null);
             setAnswerRevealVisible(false);
+            correctAnswerSoundPlayedRef.current = false;
             revealSoundPlayedRef.current = false;
             setScoreboardVisible(false);
             countdownSoundPlayedRef.current = false;
@@ -310,10 +354,12 @@ function QuizContent() {
           if (message.type === "question_display") {
             const question = message.payload?.question;
             if (question) {
+              stopClappingSounds();
               setQuestionIndex(message.payload?.question_index || 0);
               setArena({ questions: [question] });
               setSelectedAnswer(null);
               setAnswerFeedback(null);
+              correctAnswerSoundPlayedRef.current = false;
               setAnswerRevealVisible(false);
               setScoreboardVisible(false);
               countdownSoundPlayedRef.current = false;
@@ -323,6 +369,7 @@ function QuizContent() {
             }
           }
           if (message.type === "hide_question") {
+            stopClappingSounds();
             setArena(null);
             setCountdown(null);
             setSelectedAnswer(null);
@@ -337,12 +384,14 @@ function QuizContent() {
           ) {
             const answerIndex = Number(message.payload.answer_selected);
             if (Number.isInteger(answerIndex)) {
+              const isCorrect = Boolean(message.payload.is_correct);
               setAnswerFeedback({
                 index: answerIndex,
-                isCorrect: Boolean(message.payload.is_correct),
+                isCorrect,
                 timeTaken: Number(message.payload.time_taken || 0),
                 pointsEarned: Number(message.payload.points_earned || 0),
               });
+              if (isCorrect) playCorrectAnswerSound();
             }
           }
           if (message.type === "countdown") {
@@ -380,6 +429,7 @@ function QuizContent() {
             );
           }
           if (message.type === "arena_concluded") {
+            stopClappingSounds();
             mounted = false;
             stopHeartbeat?.();
             stopHeartbeat = null;
@@ -405,6 +455,7 @@ function QuizContent() {
               setGuestPayoutTokenAvailable(false);
             }
             setScoreboard(finalRows);
+            playPodiumSound();
             setArenaConcluded(true);
             setPayoutDetailsRequested(
               Boolean(message.payload?.payout_details_requested),
@@ -458,8 +509,11 @@ function QuizContent() {
     getStoredPlayerId,
     pin,
     playerName,
+    playCorrectAnswerSound,
+    playPodiumSound,
     router,
     reconnectAttempt,
+    stopClappingSounds,
   ]);
 
   useEffect(() => {
@@ -488,7 +542,11 @@ function QuizContent() {
 
   useEffect(() => {
     if (scoreboardVisible && !previousScoreboardVisibleRef.current) {
-      playSound("scoreboard");
+      if (arenaConcluded) {
+        playPodiumSound();
+      } else {
+        playSound("scoreboard");
+      }
       if (!reduceMotion) {
         const colors = ["#22c55e", "#38bdf8", "#facc15", "#f97316", "#ec4899"];
         void confetti({
@@ -517,7 +575,7 @@ function QuizContent() {
       }
     }
     previousScoreboardVisibleRef.current = scoreboardVisible;
-  }, [playSound, reduceMotion, scoreboardVisible]);
+  }, [arenaConcluded, playPodiumSound, playSound, reduceMotion, scoreboardVisible]);
 
   const question = arena?.questions?.[questionIndex] || arena?.questions?.[0];
   const highestScore = Math.max(

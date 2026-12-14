@@ -4071,6 +4071,39 @@ body {
   margin: 0.15rem 0 0.6rem;
 }
 
+.solo-quiz__start-countdown {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at center, rgb(34 197 94 / 16%), transparent 42%),
+    rgb(2 6 23 / 82%);
+  color: #fff;
+  text-align: center;
+  backdrop-filter: blur(14px);
+}
+
+.solo-quiz__start-countdown p {
+  margin: 0;
+  color: var(--brand-leaf);
+  font-size: clamp(0.8rem, 3vw, 1rem);
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.solo-quiz__start-countdown strong {
+  display: block;
+  color: #fff;
+  font-size: clamp(8rem, 28vw, 15rem);
+  font-weight: 950;
+  letter-spacing: -0.08em;
+  line-height: 0.95;
+  text-shadow: 0 0 3rem rgb(34 197 94 / 30%);
+}
+
 .solo-quiz__identity {
   min-width: 0;
 }

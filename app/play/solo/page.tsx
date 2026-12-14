@@ -104,8 +104,10 @@ function SoloPlayContent() {
   const [answerPoints, setAnswerPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [initialCountdown, setInitialCountdown] = useState<number | null>(null);
   const questionStartedAtRef = useRef(0);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
+  const correctAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
   const finishSoundRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -124,24 +126,34 @@ function SoloPlayContent() {
   }, []);
 
   const playSound = useCallback(
-    (kind: "answer" | "countdown" | "finish") => {
+    (kind: "answer" | "correct" | "countdown" | "finish") => {
       if (!soundEnabled || volume === 0) return;
       const soundRef =
         kind === "answer"
           ? answerSoundRef
+          : kind === "correct"
+            ? correctAnswerSoundRef
           : kind === "countdown"
             ? countdownSoundRef
             : finishSoundRef;
       const path =
         kind === "answer"
           ? "/audios/join.mp3"
+          : kind === "correct"
+            ? "/audios/correct_answer_clapping.mp3"
           : kind === "countdown"
             ? "/audios/countdown.wav"
             : "/audios/show-game.wav";
       if (!soundRef.current) soundRef.current = new Audio(path);
       soundRef.current.currentTime = 0;
       soundRef.current.volume =
-        (kind === "answer" ? 0.42 : kind === "countdown" ? 0.6 : 0.58) *
+        (kind === "answer"
+          ? 0.42
+          : kind === "correct"
+            ? 0.65
+            : kind === "countdown"
+              ? 0.6
+              : 0.58) *
         (volume / 100);
       void soundRef.current.play().catch(() => undefined);
     },
@@ -180,6 +192,9 @@ function SoloPlayContent() {
     if (answerSoundRef.current) {
       answerSoundRef.current.volume = 0.42 * (volume / 100);
     }
+    if (correctAnswerSoundRef.current) {
+      correctAnswerSoundRef.current.volume = 0.65 * (volume / 100);
+    }
     if (countdownSoundRef.current) {
       countdownSoundRef.current.volume = 0.6 * (volume / 100);
     }
@@ -188,6 +203,7 @@ function SoloPlayContent() {
     }
     if (!soundEnabled || volume === 0) {
       answerSoundRef.current?.pause();
+      correctAnswerSoundRef.current?.pause();
       countdownSoundRef.current?.pause();
       finishSoundRef.current?.pause();
       void audioContextRef.current?.suspend().catch(() => undefined);
@@ -210,6 +226,7 @@ function SoloPlayContent() {
   useEffect(
     () => () => {
       answerSoundRef.current?.pause();
+      correctAnswerSoundRef.current?.pause();
       countdownSoundRef.current?.pause();
       finishSoundRef.current?.pause();
       void audioContextRef.current?.close();
@@ -232,6 +249,7 @@ function SoloPlayContent() {
         }
         setArena(result);
         setTimeRemaining(result.questions[0].time_limit_seconds);
+        setInitialCountdown(3);
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -260,7 +278,18 @@ function SoloPlayContent() {
   const question = arena?.questions[questionIndex];
 
   useEffect(() => {
-    if (!question) {
+    if (initialCountdown === null) return;
+
+    const timer = window.setTimeout(() => {
+      setInitialCountdown((current) =>
+        current === null || current <= 1 ? null : current - 1,
+      );
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [initialCountdown]);
+
+  useEffect(() => {
+    if (!question || initialCountdown !== null) {
       queueMicrotask(() => setVisibleQuestionText(""));
       return;
     }
@@ -312,10 +341,18 @@ function SoloPlayContent() {
     }, 18);
 
     return () => window.clearInterval(typingTimer);
-  }, [getAudioContext, question, reduceMotion]);
+  }, [getAudioContext, initialCountdown, question, reduceMotion]);
 
   useEffect(() => {
-    if (!question || selectedAnswer !== null || timedOut || finished) return;
+    if (
+      !question ||
+      initialCountdown !== null ||
+      selectedAnswer !== null ||
+      timedOut ||
+      finished
+    ) {
+      return;
+    }
 
     questionStartedAtRef.current = Date.now();
     const timer = window.setInterval(() => {
@@ -329,7 +366,14 @@ function SoloPlayContent() {
       if (remaining === 0) setTimedOut(true);
     }, 250);
     return () => window.clearInterval(timer);
-  }, [finished, question, questionIndex, selectedAnswer, timedOut]);
+  }, [
+    finished,
+    initialCountdown,
+    question,
+    questionIndex,
+    selectedAnswer,
+    timedOut,
+  ]);
 
   useEffect(() => {
     if (
@@ -361,14 +405,21 @@ function SoloPlayContent() {
   }, [finished, reduceMotion]);
 
   const submitAnswer = (answerIndex: number) => {
-    if (!question || selectedAnswer !== null || timedOut) return;
+    if (
+      !question ||
+      initialCountdown !== null ||
+      selectedAnswer !== null ||
+      timedOut
+    ) {
+      return;
+    }
     const elapsedSeconds = Math.min(
       question.time_limit_seconds,
       question.time_limit_seconds - timeRemaining,
     );
     const isCorrect = answerIndex === question.correct_option_index;
-    playSound("answer");
-    playFeedbackTone(isCorrect);
+    playSound(isCorrect ? "correct" : "answer");
+    if (!isCorrect) playFeedbackTone(false);
     if (isCorrect) {
       const timePercentage = elapsedSeconds / question.time_limit_seconds;
       const scorePercentage =
@@ -387,6 +438,10 @@ function SoloPlayContent() {
 
   const continueQuiz = () => {
     if (!arena || (!timedOut && selectedAnswer === null)) return;
+    correctAnswerSoundRef.current?.pause();
+    if (correctAnswerSoundRef.current) {
+      correctAnswerSoundRef.current.currentTime = 0;
+    }
     if (questionIndex === arena.questions.length - 1) {
       playSound("finish");
       setFinished(true);
@@ -719,6 +774,19 @@ function SoloPlayContent() {
           </motion.section>
         )}
       </div>
+      {initialCountdown !== null && (
+        <div className="solo-quiz__start-countdown" role="status" aria-live="assertive">
+          <motion.div
+            key={initialCountdown}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.7, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.35, ease: "easeOut" }}
+          >
+            <p>Get ready</p>
+            <strong>{initialCountdown}</strong>
+          </motion.div>
+        </div>
+      )}
     </main>
   );
 }

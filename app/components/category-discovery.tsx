@@ -70,6 +70,19 @@ function toFeaturedQuiz(arena: PlayerArena): FeaturedQuiz {
   };
 }
 
+async function listAllPublicArenas() {
+  const pageSize = 100;
+  const arenas: PlayerArena[] = [];
+  let offset = 0;
+
+  while (true) {
+    const page = await playerApi.listArenas(offset, pageSize);
+    arenas.push(...page);
+    if (page.length < pageSize) return arenas;
+    offset += pageSize;
+  }
+}
+
 export function CategoryDiscovery() {
   const railRef = useRef<HTMLDivElement>(null);
   const [categories, setCategories] = useState<DiscoveryCategory[]>([startCategory]);
@@ -84,7 +97,7 @@ export function CategoryDiscovery() {
 
     Promise.all([
       hostApi.listPublicArenaCategories(),
-      playerApi.listArenas(0, 100),
+      listAllPublicArenas(),
     ])
       .then(([publicCategories, publicArenas]) => {
         if (!active) return;
@@ -198,13 +211,13 @@ export function CategoryDiscovery() {
           const CategoryIcon = category.icon;
           const categoryQuizzes =
             category.slug === startCategory.slug
-              ? quizzes.slice(0, 10)
+              ? quizzes.slice(0, 12)
               : quizzes
                   .filter(
                     (quiz) =>
                       quiz.category.toLowerCase() === category.name.toLowerCase(),
                   )
-                  .slice(0, 10);
+                  .slice(0, 12);
 
           return (
             <section
