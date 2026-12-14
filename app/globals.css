@@ -9002,6 +9002,9 @@ a:focus-visible {
 
 .landing-footer__socials {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.55rem;
 }
@@ -9036,12 +9039,16 @@ a:focus-visible {
 
 .landing-footer__downloads {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 0.5rem;
 }
 
 .landing-footer__downloads a {
   display: grid;
-  min-width: 7.5rem;
+  min-width: min(7.5rem, 100%);
+  flex: 1 1 7.5rem;
   min-height: 2.75rem;
   align-content: center;
   padding: 0.35rem 0.75rem;
@@ -11828,6 +11835,38 @@ a:focus-visible {
 }
 
 @media (max-width: 639px) {
+  .site-header__inner {
+    flex-wrap: wrap;
+  }
+
+  .site-header__brand-and-nav {
+    flex: 1 1 auto;
+  }
+
+  .play-pin-form {
+    width: 10rem;
+    min-width: 0;
+    flex: 1 1 10rem;
+  }
+
+  .sticky-action-footer__bar {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 1rem;
+  }
+
+  .sticky-action-footer__bar .play-pin-form {
+    min-width: 0;
+    flex: 1 1 8.75rem;
+  }
+
+  .sticky-action-footer__brand {
+    min-width: 0;
+    white-space: normal;
+  }
+
   .home-hero {
     min-height: auto;
     align-items: flex-start;
@@ -11836,9 +11875,11 @@ a:focus-visible {
 
   .home-hero__layout {
     gap: 0.25rem;
+    min-width: 0;
   }
 
   .home-hero__content {
+    min-width: 0;
     padding-block: 0;
   }
 
@@ -11853,7 +11894,7 @@ a:focus-visible {
   }
 
   .home-hero__actions {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 0.45rem;
     margin-top: 1.1rem;
   }

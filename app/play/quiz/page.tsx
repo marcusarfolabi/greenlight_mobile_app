@@ -19,6 +19,7 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
 import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
+import { AccessibleTimerAnnouncement } from "@/app/components/common/AccessibleTimerAnnouncement";
 import {
   ArenaFinalPodium,
   type ArenaFinalResultRow,
@@ -1219,6 +1220,12 @@ function QuizContent() {
               <strong>{timeRemaining}</strong>
               <span>sec</span>
             </div>
+            <AccessibleTimerAnnouncement
+              key={questionIndex}
+              remainingSeconds={timeRemaining}
+              timeLimitSeconds={question.time_limit_seconds}
+              announceTimeUp={!answerRevealVisible && !scoreboardVisible}
+            />
 
             <h1 className="game-quiz__typed-question">
               {visibleQuestionText}

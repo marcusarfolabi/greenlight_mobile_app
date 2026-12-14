@@ -16,6 +16,7 @@ import {
 import { motion, useReducedMotion } from "framer-motion";
 import confetti from "canvas-confetti";
 import GuestArenaHeader from "@/app/components/common/GuestArenaHeader";
+import { AccessibleTimerAnnouncement } from "@/app/components/common/AccessibleTimerAnnouncement";
 import {
   getPublicSoloArena,
   type SoloArena,
@@ -1068,6 +1069,14 @@ function SoloPlayContent() {
                 <strong>{timeRemaining}</strong>
                 <span>sec</span>
               </div>
+            )}
+            {activeTimeLimit !== null && (
+              <AccessibleTimerAnnouncement
+                key={`${questionIndex}-${timerMode}`}
+                remainingSeconds={timeRemaining}
+                timeLimitSeconds={activeTimeLimit}
+                announceTimeUp={timedOut}
+              />
             )}
 
             <motion.h1
