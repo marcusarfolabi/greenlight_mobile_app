@@ -95,6 +95,7 @@ function QuizContent() {
   const reconnectAttemptsRef = useRef(0);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
   const correctAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
+  const wrongAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
   const scoreboardSoundRef = useRef<HTMLAudioElement | null>(null);
   const podiumSoundRef = useRef<HTMLAudioElement | null>(null);
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
@@ -104,7 +105,7 @@ function QuizContent() {
   const lastTypingClickAtRef = useRef(0);
   const previousScoreboardVisibleRef = useRef(false);
   const countdownSoundPlayedRef = useRef(false);
-  const correctAnswerSoundPlayedRef = useRef(false);
+  const answerResultSoundPlayedRef = useRef(false);
   const revealSoundPlayedRef = useRef(false);
   const podiumSoundPlayedRef = useRef(false);
   const confettiTimeoutRef = useRef<number | null>(null);
@@ -143,6 +144,7 @@ function QuizContent() {
     volumeRef.current = volume;
     if (answerSoundRef.current) answerSoundRef.current.volume = 0.42 * volume / 100;
     if (correctAnswerSoundRef.current) correctAnswerSoundRef.current.volume = 0.65 * volume / 100;
+    if (wrongAnswerSoundRef.current) wrongAnswerSoundRef.current.volume = 0.65 * volume / 100;
     if (scoreboardSoundRef.current) scoreboardSoundRef.current.volume = 0.58 * volume / 100;
     if (podiumSoundRef.current) podiumSoundRef.current.volume = 0.65 * volume / 100;
     if (countdownSoundRef.current) countdownSoundRef.current.volume = 0.6 * volume / 100;
@@ -173,6 +175,7 @@ function QuizContent() {
       }
       answerSoundRef.current?.pause();
       correctAnswerSoundRef.current?.pause();
+      wrongAnswerSoundRef.current?.pause();
       scoreboardSoundRef.current?.pause();
       podiumSoundRef.current?.pause();
       countdownSoundRef.current?.pause();
@@ -198,27 +201,34 @@ function QuizContent() {
     [soundMuted, volume],
   );
 
-  const playCorrectAnswerSound = useCallback(() => {
-    if (soundMutedRef.current || correctAnswerSoundPlayedRef.current) return;
-    correctAnswerSoundPlayedRef.current = true;
-    if (!correctAnswerSoundRef.current) {
-      correctAnswerSoundRef.current = new Audio(
-        "/audios/correct_answer_clapping.mp3",
+  const playAnswerResultSound = useCallback((isCorrect: boolean) => {
+    if (soundMutedRef.current || answerResultSoundPlayedRef.current) return;
+    answerResultSoundPlayedRef.current = true;
+    const soundRef = isCorrect ? correctAnswerSoundRef : wrongAnswerSoundRef;
+    if (!soundRef.current) {
+      soundRef.current = new Audio(
+        isCorrect
+          ? "/audios/correct_answer_clapping.mp3"
+          : "/audios/wrong_answer.mp3",
       );
     }
-    correctAnswerSoundRef.current.currentTime = 0;
-    correctAnswerSoundRef.current.volume = 0.65 * volumeRef.current / 100;
-    void correctAnswerSoundRef.current.play().catch(() => undefined);
+    soundRef.current.currentTime = 0;
+    soundRef.current.volume = 0.65 * volumeRef.current / 100;
+    void soundRef.current.play().catch(() => undefined);
   }, []);
 
-  const stopClappingSounds = useCallback(() => {
+  const stopQuizFeedbackSounds = useCallback(() => {
     correctAnswerSoundRef.current?.pause();
     if (correctAnswerSoundRef.current) {
       correctAnswerSoundRef.current.currentTime = 0;
     }
+    wrongAnswerSoundRef.current?.pause();
+    if (wrongAnswerSoundRef.current) {
+      wrongAnswerSoundRef.current.currentTime = 0;
+    }
     podiumSoundRef.current?.pause();
     if (podiumSoundRef.current) podiumSoundRef.current.currentTime = 0;
-    correctAnswerSoundPlayedRef.current = false;
+    answerResultSoundPlayedRef.current = false;
   }, []);
 
   const playPodiumSound = useCallback(() => {
@@ -309,7 +319,7 @@ function QuizContent() {
             message.type === "game_state_sync" &&
             message.payload?.current_question
           ) {
-            stopClappingSounds();
+            stopQuizFeedbackSounds();
             const index = message.payload.question_index || 0;
             const question = message.payload.current_question;
             setQuestionIndex(index);
@@ -317,7 +327,6 @@ function QuizContent() {
             setSelectedAnswer(null);
             setAnswerFeedback(null);
             setAnswerRevealVisible(false);
-            correctAnswerSoundPlayedRef.current = false;
             revealSoundPlayedRef.current = false;
             setScoreboardVisible(false);
             countdownSoundPlayedRef.current = false;
@@ -354,12 +363,11 @@ function QuizContent() {
           if (message.type === "question_display") {
             const question = message.payload?.question;
             if (question) {
-              stopClappingSounds();
+              stopQuizFeedbackSounds();
               setQuestionIndex(message.payload?.question_index || 0);
               setArena({ questions: [question] });
               setSelectedAnswer(null);
               setAnswerFeedback(null);
-              correctAnswerSoundPlayedRef.current = false;
               setAnswerRevealVisible(false);
               setScoreboardVisible(false);
               countdownSoundPlayedRef.current = false;
@@ -369,7 +377,7 @@ function QuizContent() {
             }
           }
           if (message.type === "hide_question") {
-            stopClappingSounds();
+            stopQuizFeedbackSounds();
             setArena(null);
             setCountdown(null);
             setSelectedAnswer(null);
@@ -391,7 +399,7 @@ function QuizContent() {
                 timeTaken: Number(message.payload.time_taken || 0),
                 pointsEarned: Number(message.payload.points_earned || 0),
               });
-              if (isCorrect) playCorrectAnswerSound();
+              playAnswerResultSound(isCorrect);
             }
           }
           if (message.type === "countdown") {
@@ -429,7 +437,7 @@ function QuizContent() {
             );
           }
           if (message.type === "arena_concluded") {
-            stopClappingSounds();
+            stopQuizFeedbackSounds();
             mounted = false;
             stopHeartbeat?.();
             stopHeartbeat = null;
@@ -509,11 +517,11 @@ function QuizContent() {
     getStoredPlayerId,
     pin,
     playerName,
-    playCorrectAnswerSound,
+    playAnswerResultSound,
     playPodiumSound,
     router,
     reconnectAttempt,
-    stopClappingSounds,
+    stopQuizFeedbackSounds,
   ]);
 
   useEffect(() => {

@@ -108,6 +108,7 @@ function SoloPlayContent() {
   const questionStartedAtRef = useRef(0);
   const answerSoundRef = useRef<HTMLAudioElement | null>(null);
   const correctAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
+  const wrongAnswerSoundRef = useRef<HTMLAudioElement | null>(null);
   const countdownSoundRef = useRef<HTMLAudioElement | null>(null);
   const finishSoundRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -126,30 +127,36 @@ function SoloPlayContent() {
   }, []);
 
   const playSound = useCallback(
-    (kind: "answer" | "correct" | "countdown" | "finish") => {
+    (kind: "answer" | "correct" | "wrong" | "countdown" | "finish") => {
       if (!soundEnabled || volume === 0) return;
       const soundRef =
         kind === "answer"
           ? answerSoundRef
           : kind === "correct"
             ? correctAnswerSoundRef
-          : kind === "countdown"
-            ? countdownSoundRef
-            : finishSoundRef;
+            : kind === "wrong"
+              ? wrongAnswerSoundRef
+              : kind === "countdown"
+                ? countdownSoundRef
+                : finishSoundRef;
       const path =
         kind === "answer"
           ? "/audios/join.mp3"
           : kind === "correct"
             ? "/audios/correct_answer_clapping.mp3"
-          : kind === "countdown"
-            ? "/audios/countdown.wav"
-            : "/audios/show-game.wav";
+            : kind === "wrong"
+              ? "/audios/wrong_answer.mp3"
+              : kind === "countdown"
+                ? "/audios/countdown.wav"
+                : "/audios/show-game.wav";
       if (!soundRef.current) soundRef.current = new Audio(path);
       soundRef.current.currentTime = 0;
       soundRef.current.volume =
         (kind === "answer"
           ? 0.42
           : kind === "correct"
+            ? 0.65
+            : kind === "wrong"
             ? 0.65
             : kind === "countdown"
               ? 0.6
@@ -195,6 +202,9 @@ function SoloPlayContent() {
     if (correctAnswerSoundRef.current) {
       correctAnswerSoundRef.current.volume = 0.65 * (volume / 100);
     }
+    if (wrongAnswerSoundRef.current) {
+      wrongAnswerSoundRef.current.volume = 0.65 * (volume / 100);
+    }
     if (countdownSoundRef.current) {
       countdownSoundRef.current.volume = 0.6 * (volume / 100);
     }
@@ -204,6 +214,7 @@ function SoloPlayContent() {
     if (!soundEnabled || volume === 0) {
       answerSoundRef.current?.pause();
       correctAnswerSoundRef.current?.pause();
+      wrongAnswerSoundRef.current?.pause();
       countdownSoundRef.current?.pause();
       finishSoundRef.current?.pause();
       void audioContextRef.current?.suspend().catch(() => undefined);
@@ -227,6 +238,7 @@ function SoloPlayContent() {
     () => () => {
       answerSoundRef.current?.pause();
       correctAnswerSoundRef.current?.pause();
+      wrongAnswerSoundRef.current?.pause();
       countdownSoundRef.current?.pause();
       finishSoundRef.current?.pause();
       void audioContextRef.current?.close();
@@ -418,8 +430,7 @@ function SoloPlayContent() {
       question.time_limit_seconds - timeRemaining,
     );
     const isCorrect = answerIndex === question.correct_option_index;
-    playSound(isCorrect ? "correct" : "answer");
-    if (!isCorrect) playFeedbackTone(false);
+    playSound(isCorrect ? "correct" : "wrong");
     if (isCorrect) {
       const timePercentage = elapsedSeconds / question.time_limit_seconds;
       const scorePercentage =
@@ -442,6 +453,8 @@ function SoloPlayContent() {
     if (correctAnswerSoundRef.current) {
       correctAnswerSoundRef.current.currentTime = 0;
     }
+    wrongAnswerSoundRef.current?.pause();
+    if (wrongAnswerSoundRef.current) wrongAnswerSoundRef.current.currentTime = 0;
     if (questionIndex === arena.questions.length - 1) {
       playSound("finish");
       setFinished(true);
