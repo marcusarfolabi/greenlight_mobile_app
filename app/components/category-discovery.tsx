@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -241,10 +242,13 @@ export function CategoryDiscovery() {
                     </h2>
                   </div>
                 </div>
-                <button type="button" className="category-featured__all">
+                <Link
+                  className="category-featured__all"
+                  href={`/practice?category=${encodeURIComponent(category.slug)}`}
+                >
                   View all
                   <ChevronRight size={16} aria-hidden="true" />
-                </button>
+                </Link>
               </div>
 
               <div className="category-featured__grid-wrap">

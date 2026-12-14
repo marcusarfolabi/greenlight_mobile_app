@@ -43,9 +43,19 @@ api.interceptors.request.use((config) => {
 });
 
 export const playerApi = {
-  async listArenas(skip = 0, limit = 10) {
+  async listArenas(
+    skip = 0,
+    limit = 10,
+    categoryId?: number,
+    signal?: AbortSignal,
+  ) {
     const { data } = await api.get<PlayerArena[]>("/players", {
-      params: { skip, limit },
+      params: {
+        skip,
+        limit,
+        ...(categoryId === undefined ? {} : { category_id: categoryId }),
+      },
+      signal,
     });
     return data;
   },
