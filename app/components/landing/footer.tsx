@@ -20,6 +20,7 @@ const footerSections = [
     links: [
       ["For Businesses", "/businesses"],
       ["For Schools", "/schools"],
+      ["For Practice", "/practice"],
     ],
   },
   {
