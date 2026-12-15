@@ -1,20 +1,40 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import axios from "axios";
 import { Bot, Building2, Mail, Phone, RefreshCw, Send, ShieldCheck } from "lucide-react";
 import { ArenaInput } from "../../components/common/ArenaInput";
 import { ArenaSelect } from "../../components/common/ArenaSelect";
 import { ArenaTextarea } from "../../components/common/ArenaTextarea";
+import { API_BASE_URL } from "@/app/lib/api-base-url";
+
+function getContactErrorMessage(error: unknown) {
+  if (axios.isAxiosError(error)) {
+    const detail = error.response?.data?.detail;
+    if (typeof detail === "string") return detail;
+    if (!error.response) {
+      return "We couldn't reach the contact service. Check your connection and try again.";
+    }
+  }
+  return "Your inquiry could not be sent. Please try again.";
+}
 
 export default function ContactUsPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [category, setCategory] = useState("");
   const [challenge, setChallenge] = useState({ left: 7, right: 5, answer: 12 });
   const [mathAnswer, setMathAnswer] = useState("");
   const [challengeError, setChallengeError] = useState("");
 
   useEffect(() => {
-    createChallenge();
+    const timer = window.setTimeout(() => {
+      const left = Math.floor(Math.random() * 8) + 3;
+      const right = Math.floor(Math.random() * 8) + 2;
+      setChallenge({ left, right, answer: left + right });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function createChallenge() {
@@ -25,8 +45,9 @@ export default function ContactUsPage() {
     setChallengeError("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
 
     const answer = Number(mathAnswer.trim());
     if (!mathAnswer.trim() || answer !== challenge.answer) {
@@ -35,12 +56,37 @@ export default function ContactUsPage() {
       return;
     }
 
-    setSubmitted(true);
+    setSubmitting(true);
+    setSubmitted(false);
+    setSubmitError("");
     setChallengeError("");
-    event.currentTarget.reset();
-    setCategory("");
-    setMathAnswer("");
-    createChallenge();
+
+    const formData = new FormData(form);
+    const inquiry = {
+      full_name: String(formData.get("fullName") || "").trim(),
+      email: String(formData.get("email") || "").trim(),
+      category,
+      subject: String(formData.get("subject") || "").trim(),
+      message: String(formData.get("message") || "").trim(),
+      math_left: challenge.left,
+      math_right: challenge.right,
+      math_answer: answer,
+      website: String(formData.get("website") || ""),
+    };
+
+    try {
+      await axios.post(`${API_BASE_URL}/contact`, inquiry);
+      setSubmitted(true);
+      form.reset();
+      setCategory("");
+      setMathAnswer("");
+      createChallenge();
+    } catch (error: unknown) {
+      console.error("Failed to submit contact inquiry", error);
+      setSubmitError(getContactErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -66,8 +112,13 @@ export default function ContactUsPage() {
           <article className="marketing-card"><ShieldCheck /><h3>Secure inquiry</h3><p>We use an anti-spam review process and never publish submitted contact details.</p></article>
         </section>
 
-        <form id="contact-us-form" className="contact-form" onSubmit={handleSubmit}>
-          {submitted && <p className="contact-success" role="status">Your inquiry is ready for our operations team.</p>}
+        <form id="contact-us-form" className="contact-form" onSubmit={handleSubmit} aria-busy={submitting}>
+          <div className="contact-form__honeypot" aria-hidden="true">
+            <label htmlFor="contact-website">Leave this field empty</label>
+            <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+          </div>
+          {submitted && <p className="contact-success" role="status">Your inquiry was sent. Our team will reply to the email address you provided.</p>}
+          {submitError && <p className="contact-error" role="alert">{submitError}</p>}
           <ArenaInput
             label="Full name"
             name="fullName"
@@ -146,7 +197,10 @@ export default function ContactUsPage() {
               error={challengeError || undefined}
             />
           </div>
-          <button className="marketing-button" type="submit">Send inquiry <Send /></button>
+          <button className="marketing-button" type="submit" disabled={submitting}>
+            {submitting ? "Sending..." : "Send inquiry"}
+            <Send aria-hidden="true" />
+          </button>
         </form>
       </div>
     </main>
