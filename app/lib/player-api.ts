@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE_URL } from "./api-base-url";
 
 export type PlayerArena = {
   id: string;
@@ -131,7 +132,7 @@ type DailyChallengeTodayResponse = {
 };
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1",
+  baseURL: API_BASE_URL,
   timeout: 15000,
 });
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { API_BASE_URL } from "@/app/lib/api-base-url";
 
 export const metadata: Metadata = {
   title: "News",
@@ -14,9 +15,8 @@ type NewsItem = {
 };
 
 async function getNews(): Promise<NewsItem[]> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
   try {
-    const response = await fetch(`${apiUrl}/news`, { next: { revalidate: 900 } });
+    const response = await fetch(`${API_BASE_URL}/news`, { next: { revalidate: 900 } });
     if (!response.ok) return [];
     const data = await response.json();
     return Array.isArray(data) ? data : [];

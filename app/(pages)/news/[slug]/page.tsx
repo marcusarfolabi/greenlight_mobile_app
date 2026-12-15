@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { API_BASE_URL } from "@/app/lib/api-base-url";
 
 type NewsItem = {
   slug: string;
@@ -11,9 +12,8 @@ type NewsItem = {
 };
 
 async function getNewsItem(slug: string): Promise<NewsItem | null> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
   try {
-    const response = await fetch(`${apiUrl}/news?slug=${encodeURIComponent(slug)}`, { next: { revalidate: 900 } });
+    const response = await fetch(`${API_BASE_URL}/news?slug=${encodeURIComponent(slug)}`, { next: { revalidate: 900 } });
     if (!response.ok) return null;
     const data = await response.json();
     if (Array.isArray(data)) return data[0] || null;
@@ -24,9 +24,8 @@ async function getNewsItem(slug: string): Promise<NewsItem | null> {
 }
 
 export async function generateStaticParams() {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
   try {
-    const response = await fetch(`${apiUrl}/news`, { next: { revalidate: 900 } });
+    const response = await fetch(`${API_BASE_URL}/news`, { next: { revalidate: 900 } });
     if (!response.ok) return [{ slug: "__none" }];
     const data = await response.json();
     const params = Array.isArray(data)

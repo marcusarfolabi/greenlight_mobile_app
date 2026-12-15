@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE_URL } from "./api-base-url";
 
 export interface LobbyPlayer {
   id: number | string;
@@ -92,7 +93,7 @@ export function startLobbyHeartbeat(socket: WebSocket) {
 }
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1",
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     "Content-Type": "application/json",
@@ -176,20 +177,13 @@ export async function leaveLobby(accessCode: string, playerId: number | string) 
 
 export function leaveLobbyBeacon(accessCode: string, playerId: number | string) {
   if (typeof navigator === "undefined" || !navigator.sendBeacon) return false;
-  const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
-  const url = `${apiUrl.replace(/\/$/, "")}/arenas/lobby/${encodeURIComponent(accessCode)}/leave`;
+  const url = `${API_BASE_URL}/arenas/lobby/${encodeURIComponent(accessCode)}/leave`;
   const beaconUrl = `${url}?player_id=${encodeURIComponent(Number(playerId))}`;
   return navigator.sendBeacon(beaconUrl);
 }
 
 export function buildLobbyWebSocketUrl(accessCode: string) {
-  const configuredApiUrl =
-    process.env.NEXT_PUBLIC_API_URL ||
-    (typeof window !== "undefined" && window.location.hostname !== "localhost"
-      ? `https://${window.location.host}/v1`
-      : "https://api.greenlightquiz.com/v1");
-  const apiUrl = new URL(configuredApiUrl);
+  const apiUrl = new URL(API_BASE_URL);
   const protocol =
     apiUrl.protocol === "https:" || apiUrl.protocol === "wss:"
       ? "wss:"

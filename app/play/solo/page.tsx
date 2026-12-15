@@ -129,9 +129,7 @@ function SoloPlayContent() {
     useState<SoloArena["questions"]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [joinUrl, setJoinUrl] = useState(
-    `https://greenlightquiz.com/play?access_code=${encodeURIComponent(accessCode)}`,
-  );
+  const joinUrl = `https://greenlightquiz.com/play?access_code=${encodeURIComponent(accessCode)}`;
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [volume, setVolume] = useState(100);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -271,19 +269,6 @@ function SoloPlayContent() {
       void audioContextRef.current?.suspend().catch(() => undefined);
     }
   }, [soundEnabled, volume]);
-
-  useEffect(() => {
-    if (
-      window.location.protocol.startsWith("http") &&
-      window.location.hostname === "localhost"
-    ) {
-      queueMicrotask(() =>
-        setJoinUrl(
-          `${window.location.origin}/play?access_code=${encodeURIComponent(accessCode)}`,
-        ),
-      );
-    }
-  }, [accessCode]);
 
   useEffect(
     () => () => {

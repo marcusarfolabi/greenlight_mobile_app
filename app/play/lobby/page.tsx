@@ -70,9 +70,7 @@ function GameLobbyContent() {
   const [lobbyLoadError, setLobbyLoadError] = useState("");
   const [lobbyRetryCount, setLobbyRetryCount] = useState(0);
   const [socketReady, setSocketReady] = useState(false);
-  const [joinUrl, setJoinUrl] = useState(
-    `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`,
-  );
+  const joinUrl = `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const playerIdRef = useRef<string | null>(null);
@@ -148,19 +146,6 @@ function GameLobbyContent() {
       audioRef.current?.pause();
     };
   }, [queryName]);
-
-  useEffect(() => {
-    if (
-      window.location.protocol.startsWith("http") &&
-      window.location.hostname === "localhost"
-    ) {
-      queueMicrotask(() =>
-        setJoinUrl(
-          `${window.location.origin}/play?access_code=${encodeURIComponent(pin)}`,
-        ),
-      );
-    }
-  }, [pin]);
 
   useEffect(() => {
     if (!pin) {

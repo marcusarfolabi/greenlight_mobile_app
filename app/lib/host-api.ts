@@ -1,4 +1,5 @@
 import axios from "axios";
+import { API_BASE_URL } from "./api-base-url";
 
 export type ArenaSummary = {
   id: string;
@@ -339,9 +340,6 @@ export type ArenaLobby = {
   arena_name?: string | null;
   arena_access_code?: number | null;
 };
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "https://api.greenlightquiz.com/v1";
 
 const api = axios.create({
   baseURL: API_BASE_URL,

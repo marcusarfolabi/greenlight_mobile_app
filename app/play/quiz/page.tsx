@@ -46,9 +46,7 @@ function QuizContent() {
   const searchParams = useSearchParams();
   const pin = searchParams.get("access_code") || "";
   const playerName = searchParams.get("name") || "";
-  const [joinUrl, setJoinUrl] = useState(
-    `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`,
-  );
+  const joinUrl = `https://greenlightquiz.com/play?access_code=${encodeURIComponent(pin)}`;
   const [avatarStyle, setAvatarStyle] =
     useState<(typeof DICEBEAR_GAMY_STYLES)[number]>(DICEBEAR_GAMY_STYLES[0]);
   const [arena, setArena] = useState<{
@@ -152,19 +150,6 @@ function QuizContent() {
     if (revealSoundRef.current) revealSoundRef.current.volume = 0.2 * volume / 100;
     if (waitingMusicRef.current) waitingMusicRef.current.volume = 0.08 * volume / 100;
   }, [volume]);
-
-  useEffect(() => {
-    if (
-      window.location.protocol.startsWith("http") &&
-      window.location.hostname === "localhost"
-    ) {
-      queueMicrotask(() =>
-        setJoinUrl(
-          `${window.location.origin}/play?access_code=${encodeURIComponent(pin)}`,
-        ),
-      );
-    }
-  }, [pin]);
 
   useEffect(
     () => () => {
