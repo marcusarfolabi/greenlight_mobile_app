@@ -18,6 +18,40 @@ const ALL_CATEGORY_SLUG = "start";
 
 type PlayableArena = PlayerArena & { access_code: number };
 
+function PracticeCatalogSkeleton() {
+  return (
+    <div
+      className="practice-catalog__loading"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <span className="sr-only">Loading practice quizzes...</span>
+      <div className="practice-catalog__grid" aria-hidden="true">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div
+            className="category-card category-discovery__skeleton-card"
+            key={index}
+          >
+            <div className="category-discovery__skeleton-block category-discovery__skeleton-cover">
+              <span className="category-discovery__skeleton-block category-discovery__skeleton-cover-icon" />
+            </div>
+            <div className="category-card__body">
+              <span className="category-discovery__skeleton-block category-discovery__skeleton-eyebrow" />
+              <span className="category-discovery__skeleton-block category-discovery__skeleton-card-title" />
+              <span className="category-discovery__skeleton-block category-discovery__skeleton-card-title category-discovery__skeleton-card-title--short" />
+              <div className="category-discovery__skeleton-meta">
+                <span className="category-discovery__skeleton-block" />
+                <span className="category-discovery__skeleton-block" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function PracticeCatalogContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -166,9 +200,7 @@ function PracticeCatalogContent() {
       </nav>
 
       {loading ? (
-        <p className="category-discovery__status" role="status">
-          Finding quizzes...
-        </p>
+        <PracticeCatalogSkeleton />
       ) : error ? (
         <div className="practice-catalog__message" role="alert">
           <p>{error}</p>

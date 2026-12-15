@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 export default function PracticeLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  return children;
+  return <div className="practice-content">{children}</div>;
 }
