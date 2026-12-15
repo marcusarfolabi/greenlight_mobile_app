@@ -12018,7 +12018,7 @@ a:focus-visible {
 
 @media (max-width: 639px) {
   .site-header__inner {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .site-header__brand-and-nav {
@@ -12034,8 +12034,8 @@ a:focus-visible {
   .sticky-action-footer__bar {
     width: 100%;
     max-width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
+    flex-wrap: nowrap;
+    justify-content: space-between;
     border-radius: 1rem;
   }
 
@@ -12046,7 +12046,7 @@ a:focus-visible {
 
   .sticky-action-footer__brand {
     min-width: 0;
-    white-space: normal;
+    white-space: nowrap;
   }
 
   .home-hero {
@@ -12181,8 +12181,9 @@ a:focus-visible {
   }
 
   .play-pin-form {
-    width: 8.75rem;
-    min-width: 8.75rem;
+    width: 7.5rem;
+    min-width: 0;
+    flex: 0 1 7.5rem;
   }
 
   .play-pin-control {
