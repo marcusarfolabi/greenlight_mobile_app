@@ -25,7 +25,7 @@ export function SiteHeader() {
   const roleHome = getRoleHome(user?.role);
   const roleLabel =
     user?.role === "host"
-      ? "Dashboard"
+      ? "Host"
       : user?.role === "superadmin"
         ? "Admin"
         : "Player";

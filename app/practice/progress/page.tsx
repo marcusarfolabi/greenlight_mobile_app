@@ -21,6 +21,47 @@ import {
 import { playerApi, type SoloPracticeProgress } from "@/app/lib/player-api";
 import { useAuthStore } from "@/app/stores/use-auth-store";
 
+type PracticeSkillProgress = {
+  skill: string;
+  attempts: number;
+  correct: number;
+  accuracy: number;
+};
+
+function summarizeLocalAttempts(attempts: LocalSoloPracticeAttempt[]) {
+  const skills = new Map<string, { attempts: number; correct: number }>();
+  let questions = 0;
+  let correct = 0;
+
+  for (const attempt of attempts) {
+    for (const answer of attempt.answers) {
+      questions += 1;
+      if (answer.is_correct) correct += 1;
+      for (const skill of answer.skill_tags) {
+        const total = skills.get(skill) ?? { attempts: 0, correct: 0 };
+        total.attempts += 1;
+        if (answer.is_correct) total.correct += 1;
+        skills.set(skill, total);
+      }
+    }
+  }
+
+  return {
+    questions,
+    correct,
+    skills: [...skills.entries()]
+      .map(([skill, total]) => ({
+        skill,
+        attempts: total.attempts,
+        correct: total.correct,
+        accuracy: total.attempts
+          ? Math.round((total.correct / total.attempts) * 100)
+          : 0,
+      }))
+      .sort((a, b) => a.skill.localeCompare(b.skill)),
+  };
+}
+
 export default function PracticeProgressPage() {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
@@ -82,38 +123,34 @@ export default function PracticeProgressPage() {
         : [],
     [user, visibleAttempts],
   );
-  const localProgress = useMemo(() => {
-    const skills = new Map<string, { attempts: number; correct: number }>();
-    let questions = 0;
-    let correct = 0;
-    for (const attempt of visibleAttempts) {
-      for (const answer of attempt.answers) {
-        questions += 1;
-        const answerCorrect = answer.is_correct;
-        if (answerCorrect) correct += 1;
-        for (const skill of answer.skill_tags) {
-          const total = skills.get(skill) ?? { attempts: 0, correct: 0 };
-          total.attempts += 1;
-          if (answerCorrect) total.correct += 1;
-          skills.set(skill, total);
-        }
-      }
-    }
-    return {
-      questions,
-      correct,
-      skills: [...skills.entries()]
-        .map(([skill, total]) => ({
-          skill,
-          attempts: total.attempts,
-          correct: total.correct,
-          accuracy: total.attempts
-            ? Math.round((total.correct / total.attempts) * 100)
-            : 0,
-        }))
-        .sort((a, b) => a.skill.localeCompare(b.skill)),
-    };
-  }, [visibleAttempts]);
+  const currentAccountProgress =
+    accountProgressUserId === user?.id ? accountProgress : null;
+  const savedAttemptIds = useMemo(
+    () =>
+      new Set(
+        currentAccountProgress?.recent_attempts.map(
+          (attempt) => attempt.client_attempt_id,
+        ) ?? [],
+      ),
+    [currentAccountProgress],
+  );
+  const pendingAttempts = useMemo(
+    () =>
+      currentAccountProgress
+        ? syncableAttempts.filter(
+            (attempt) => !savedAttemptIds.has(attempt.client_attempt_id),
+          )
+        : [],
+    [currentAccountProgress, savedAttemptIds, syncableAttempts],
+  );
+  const localProgress = useMemo(
+    () => summarizeLocalAttempts(visibleAttempts),
+    [visibleAttempts],
+  );
+  const unsyncedProgress = useMemo(
+    () => summarizeLocalAttempts(pendingAttempts),
+    [pendingAttempts],
+  );
 
   const syncProgress = async () => {
     if (user?.role !== "user" || syncing || syncableAttempts.length === 0) return;
@@ -141,15 +178,71 @@ export default function PracticeProgressPage() {
     }
   };
 
-  const currentAccountProgress =
-    accountProgressUserId === user?.id ? accountProgress : null;
-  const accountAccuracy = currentAccountProgress?.total_questions
-    ? Math.round(
-        (currentAccountProgress.correct_answers /
-          currentAccountProgress.total_questions) *
-          100,
-      )
+  const progressSkills = useMemo(() => {
+    const skills = new Map<string, { attempts: number; correct: number }>();
+    const addSkill = (
+      skill: Pick<PracticeSkillProgress, "skill" | "attempts" | "correct">,
+    ) => {
+      const total = skills.get(skill.skill) ?? { attempts: 0, correct: 0 };
+      total.attempts += skill.attempts;
+      total.correct += skill.correct;
+      skills.set(skill.skill, total);
+    };
+
+    currentAccountProgress?.skills.forEach((skill) => {
+      addSkill({
+        skill: skill.skill,
+        attempts: skill.attempts,
+        correct: skill.correct_answers,
+      });
+    });
+
+    for (const skill of currentAccountProgress
+      ? unsyncedProgress.skills
+      : localProgress.skills) {
+      addSkill(skill);
+    }
+
+    return [...skills.entries()]
+      .map(([skill, total]) => ({
+        skill,
+        attempts: total.attempts,
+        correct: total.correct,
+        accuracy: total.attempts
+          ? Math.round((total.correct / total.attempts) * 100)
+          : 0,
+      }))
+      .sort((a, b) => a.skill.localeCompare(b.skill));
+  }, [currentAccountProgress, localProgress.skills, unsyncedProgress.skills]);
+  const progressRuns =
+    (currentAccountProgress?.total_runs ?? visibleAttempts.length) +
+    (currentAccountProgress ? pendingAttempts.length : 0);
+  const progressQuestions =
+    (currentAccountProgress?.total_questions ?? localProgress.questions) +
+    (currentAccountProgress ? unsyncedProgress.questions : 0);
+  const progressCorrect =
+    (currentAccountProgress?.correct_answers ?? localProgress.correct) +
+    (currentAccountProgress ? unsyncedProgress.correct : 0);
+  const progressAccuracy = progressQuestions
+    ? Math.round((progressCorrect / progressQuestions) * 100)
     : 0;
+  const recentAttempts = useMemo(() => {
+    const savedAttempts = currentAccountProgress?.recent_attempts ?? [];
+    const localRecentAttempts = currentAccountProgress
+      ? pendingAttempts
+      : visibleAttempts;
+
+    return [
+      ...savedAttempts,
+      ...localRecentAttempts.filter(
+        (attempt) => !savedAttemptIds.has(attempt.client_attempt_id),
+      ),
+    ]
+      .sort((a, b) => b.completed_at.localeCompare(a.completed_at))
+      .slice(0, 12);
+  }, [currentAccountProgress, pendingAttempts, savedAttemptIds, visibleAttempts]);
+  const progressIsReady =
+    localHistoryReady && (user?.role !== "user" || !loadingAccount);
 
   return (
     <main className="player-page player-page--narrow practice-progress">
@@ -166,11 +259,13 @@ export default function PracticeProgressPage() {
 
       {error && <p className="practice-progress__error" role="alert">{error}</p>}
 
-      <section className="player-section" aria-labelledby="device-progress-title">
+      <section className="player-section" aria-labelledby="progress-history-title">
         <div className="player-section__heading">
           <div>
-            <span>On this device</span>
-            <h2 id="device-progress-title">Your learning history</h2>
+            <span>
+              {currentAccountProgress ? "Saved to your account" : "On this device"}
+            </span>
+            <h2 id="progress-history-title">Your learning history</h2>
           </div>
         </div>
         <div
@@ -183,58 +278,59 @@ export default function PracticeProgressPage() {
             <span className="practice-progress__stat-icon" aria-hidden="true">
               <Gamepad2 />
             </span>
-            <strong>{visibleAttempts.length}</strong>
+            <strong>{progressRuns}</strong>
             <span>Practice runs</span>
           </article>
           <article>
             <span className="practice-progress__stat-icon" aria-hidden="true">
               <BookOpen />
             </span>
-            <strong>{localProgress.questions}</strong>
+            <strong>{progressQuestions}</strong>
             <span>Questions reviewed</span>
           </article>
           <article>
             <span className="practice-progress__stat-icon" aria-hidden="true">
               <Target />
             </span>
-            <strong>
-              {localProgress.questions
-                ? Math.round(
-                    (localProgress.correct / localProgress.questions) * 100,
-                  )
-                : 0}%
-            </strong>
+            <strong>{progressAccuracy}%</strong>
             <span>Accuracy</span>
           </article>
         </div>
 
-        {localProgress.skills.length > 0 ? (
+        {progressSkills.length > 0 ? (
           <div
             className="practice-progress__skills"
-            aria-label="What you are getting better at"
+            aria-labelledby="progress-skills-title"
           >
-            <h3>What you are getting better at</h3>
-            {localProgress.skills.map((skill) => (
-              <article key={skill.skill}>
-                <div>
-                  <strong>{skill.skill}</strong>
-                  <span>{skill.correct} of {skill.attempts} right</span>
-                </div>
-                <div
-                  className="practice-progress__bar"
-                  role="progressbar"
-                  aria-label={`${skill.skill} accuracy`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={skill.accuracy}
-                >
-                  <span style={{ width: `${skill.accuracy}%` }} />
-                </div>
-              </article>
-            ))}
+            <h3 id="progress-skills-title">What you are getting better at</h3>
+            <div
+              className="practice-progress__skills-list"
+              role="region"
+              aria-labelledby="progress-skills-title"
+              tabIndex={0}
+            >
+              {progressSkills.map((skill) => (
+                <article key={skill.skill}>
+                  <div>
+                    <strong>{skill.skill}</strong>
+                    <span>{skill.correct} of {skill.attempts} right</span>
+                  </div>
+                  <div
+                    className="practice-progress__bar"
+                    role="progressbar"
+                    aria-label={`${skill.skill} accuracy`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={skill.accuracy}
+                  >
+                    <span style={{ width: `${skill.accuracy}%` }} />
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
-        ) : localHistoryReady ? (
-          visibleAttempts.length === 0 ? (
+        ) : progressIsReady ? (
+          recentAttempts.length === 0 ? (
             <div className="player-empty">
               <Brain aria-hidden="true" />
               <h2>Play your first quiz to start your history</h2>
@@ -251,10 +347,10 @@ export default function PracticeProgressPage() {
           )
         ) : null}
 
-        {visibleAttempts.length > 0 && (
+        {recentAttempts.length > 0 && (
           <div className="practice-progress__history">
             <h3>Recent quizzes</h3>
-            {visibleAttempts.slice(0, 12).map((attempt) => (
+            {recentAttempts.map((attempt) => (
               <article key={attempt.client_attempt_id}>
                 <div>
                   <strong>{attempt.arena_name}</strong>
@@ -265,7 +361,12 @@ export default function PracticeProgressPage() {
                       year: "numeric",
                     })}{" "}
                     ·{" "}
-                    {attempt.correct_answers} of {attempt.total_questions} right
+                    {attempt.correct_answers} of {attempt.total_questions} right ·{" "}
+                    {attempt.timer_mode === "timed"
+                      ? "Standard"
+                      : attempt.timer_mode === "relaxed"
+                        ? "Relaxed"
+                        : "Untimed"}
                   </span>
                 </div>
                 <span>{attempt.score.toLocaleString()} points</span>
@@ -279,63 +380,10 @@ export default function PracticeProgressPage() {
         <section className="player-section practice-progress__account" aria-labelledby="account-progress-title">
           <div className="player-section__heading">
             <div>
-              <span>Saved to your account</span>
-              <h2 id="account-progress-title">Your progress everywhere</h2>
+              <span>Account sync</span>
+              <h2 id="account-progress-title">Save progress to your account</h2>
             </div>
           </div>
-          <div
-            className="practice-progress__stats"
-            role="region"
-            aria-label="Your saved progress. Swipe sideways to see each card."
-            tabIndex={0}
-          >
-            <article>
-              <span className="practice-progress__stat-icon" aria-hidden="true">
-                <Gamepad2 />
-              </span>
-              <strong>{currentAccountProgress?.total_runs ?? (loadingAccount ? "…" : 0)}</strong>
-              <span>Practice runs</span>
-            </article>
-            <article>
-              <span className="practice-progress__stat-icon" aria-hidden="true">
-                <BookOpen />
-              </span>
-              <strong>{currentAccountProgress?.total_questions ?? (loadingAccount ? "…" : 0)}</strong>
-              <span>Questions reviewed</span>
-            </article>
-            <article>
-              <span className="practice-progress__stat-icon" aria-hidden="true">
-                <Target />
-              </span>
-              <strong>{currentAccountProgress ? `${accountAccuracy}%` : loadingAccount ? "…" : "0%"}</strong>
-              <span>Accuracy</span>
-            </article>
-          </div>
-          {currentAccountProgress?.skills.length ? (
-            <div
-              className="practice-progress__skills"
-              aria-label="What you are getting better at"
-            >
-              {currentAccountProgress.skills.map((skill) => (
-                <article key={skill.skill}>
-                  <div>
-                    <strong>{skill.skill}</strong>
-                    <span>{skill.correct_answers} of {skill.attempts} right</span>
-                  </div>
-                  <div
-                    className="practice-progress__bar"
-                    role="progressbar"
-                    aria-label={`${skill.skill} progress`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={skill.accuracy_percentage}
-                  >
-                    <span style={{ width: `${skill.accuracy_percentage}%` }} />
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : null}
           <button
             className="player-primary-button practice-progress__sync"
             type="button"
@@ -350,7 +398,8 @@ export default function PracticeProgressPage() {
                 : "Your progress is up to date"}
           </button>
           <p className="practice-progress__privacy">
-            Only save progress when you choose. Unsent quiz results stay on this device.
+            Only save progress when you choose. Unsent quiz results stay on this
+            device.
           </p>
         </section>
       ) : hasHydrated ? (
@@ -377,40 +426,6 @@ export default function PracticeProgressPage() {
           </Link>
         </section>
       ) : null}
-
-      {currentAccountProgress &&
-        currentAccountProgress.recent_attempts.length > 0 && (
-        <section className="player-section practice-progress__history">
-          <div className="player-section__heading">
-            <div>
-              <span>Saved to your account</span>
-              <h2>Recent quizzes</h2>
-            </div>
-          </div>
-          {currentAccountProgress.recent_attempts.map((attempt) => (
-            <article key={attempt.client_attempt_id}>
-              <div>
-                <strong>{attempt.arena_name}</strong>
-                <span>
-                {new Date(attempt.completed_at).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}{" "}
-                ·{" "}
-                  {attempt.correct_answers}/{attempt.total_questions} right ·{" "}
-                  {attempt.timer_mode === "timed"
-                    ? "Standard"
-                    : attempt.timer_mode === "relaxed"
-                      ? "Relaxed"
-                      : "Untimed"}
-                </span>
-              </div>
-              <span>{attempt.score.toLocaleString()} points</span>
-            </article>
-          ))}
-        </section>
-      )}
     </main>
   );
 }
