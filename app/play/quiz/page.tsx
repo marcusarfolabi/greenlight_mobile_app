@@ -1312,9 +1312,11 @@ function QuizContent() {
                         <small>
                           {answerFeedback.timeTaken.toFixed(1)}s
                         </small>
-                        <small className="game-quiz__answer-message">
-                          {answerFeedback.resultMessage}
-                        </small>
+                        {answerRevealVisible && (
+                          <small className="game-quiz__answer-message">
+                            {answerFeedback.resultMessage}
+                          </small>
+                        )}
                       </motion.div>
                     )}
                   </motion.button>
