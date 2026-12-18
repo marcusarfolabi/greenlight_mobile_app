@@ -30,6 +30,7 @@ import {
   playerApi,
   type SoloPracticeTimerMode,
 } from "@/app/lib/player-api";
+import { getRandomAnswerResultMessage } from "@/app/play/answer-result-messages";
 import { useAuthStore } from "@/app/stores/use-auth-store";
 
 const STANDARD_TIME_LIMIT_SECONDS = 15;
@@ -139,6 +140,7 @@ function SoloPlayContent() {
   const [visibleQuestionText, setVisibleQuestionText] = useState("");
   const [questionTypingComplete, setQuestionTypingComplete] = useState(false);
   const [countdownActive, setCountdownActive] = useState(false);
+  const [answerResultMessage, setAnswerResultMessage] = useState("");
   const [score, setScore] = useState(0);
   const [answerPoints, setAnswerPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -456,6 +458,7 @@ function SoloPlayContent() {
         setTimeRemaining(remaining);
         if (remaining === 0) {
           setTimedOut(true);
+          setAnswerResultMessage(getRandomAnswerResultMessage(false));
           if (!answersRef.current.some((answer) => answer.question_id === question.id)) {
             answersRef.current = [
               ...answersRef.current,
@@ -565,6 +568,7 @@ function SoloPlayContent() {
     } else {
       setAnswerPoints(0);
     }
+    setAnswerResultMessage(getRandomAnswerResultMessage(isCorrect));
     recordAnswer(answerIndex, isCorrect);
     setSelectedAnswer(answerIndex);
   };
@@ -1195,6 +1199,16 @@ function SoloPlayContent() {
                       ? `+${answerPoints.toLocaleString()} pts`
                       : `The answer was ${question.options[question.correct_option_index]}.`}
                 </p>
+                {!timedOut && answerResultMessage && (
+                  <p className="solo-quiz__answer-message">
+                    {answerResultMessage}
+                  </p>
+                )}
+                {timedOut && answerResultMessage && (
+                  <p className="solo-quiz__answer-message">
+                    {answerResultMessage}
+                  </p>
+                )}
                 <p className="solo-quiz__explanation">
                   {question.explanation ||
                     "An explanation is not available for this question yet."}

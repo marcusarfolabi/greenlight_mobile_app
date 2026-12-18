@@ -25,6 +25,7 @@ import {
   type ArenaFinalResultRow,
 } from "@/app/components/common/ArenaFinalPodium";
 import { DICEBEAR_GAMY_STYLES, getAvatarUrl } from "@/app/lib/game-avatar";
+import { getRandomAnswerResultMessage } from "@/app/play/answer-result-messages";
 import type { ArenaDetail } from "@/app/lib/host-api";
 import {
   buildLobbyWebSocketUrl,
@@ -80,6 +81,7 @@ function QuizContent() {
     isCorrect: boolean;
     timeTaken: number;
     pointsEarned: number | null;
+    resultMessage: string;
   } | null>(null);
   const [answerRevealVisible, setAnswerRevealVisible] = useState(false);
   const [visibleQuestionText, setVisibleQuestionText] = useState("");
@@ -394,6 +396,7 @@ function QuizContent() {
                 isCorrect,
                 timeTaken: Number(message.payload.time_taken || 0),
                 pointsEarned: Number(message.payload.points_earned || 0),
+                resultMessage: getRandomAnswerResultMessage(isCorrect),
               });
               playAnswerResultSound(isCorrect);
             }
@@ -698,6 +701,9 @@ function QuizContent() {
         question.time_limit_seconds - timeRemaining,
       ),
       pointsEarned: null,
+      resultMessage: getRandomAnswerResultMessage(
+        optionIndex === question.correct_option_index,
+      ),
     });
     playSound("answer");
     const timeTaken = Math.max(0, question.time_limit_seconds - timeRemaining);
@@ -1305,6 +1311,9 @@ function QuizContent() {
                         </strong>
                         <small>
                           {answerFeedback.timeTaken.toFixed(1)}s
+                        </small>
+                        <small className="game-quiz__answer-message">
+                          {answerFeedback.resultMessage}
                         </small>
                       </motion.div>
                     )}

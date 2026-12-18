@@ -4368,6 +4368,12 @@ body {
   font-size: 0.72rem;
 }
 
+.solo-quiz__feedback .solo-quiz__answer-message {
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
 .solo-quiz__explanation,
 .solo-quiz__skill-tags {
   color: #cbd5e1;
@@ -10432,6 +10438,15 @@ a:focus-visible {
   font-size: 0.58rem;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
+}
+
+.game-quiz__option-result .game-quiz__answer-message {
+  max-width: 10rem;
+  margin-top: 0.2rem;
+  color: #fff;
+  font-size: 0.58rem;
+  line-height: 1.15;
+  white-space: normal;
 }
 
 @keyframes quiz-option-pop {
