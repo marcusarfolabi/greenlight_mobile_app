@@ -83,6 +83,8 @@ function QuizContent() {
   } | null>(null);
   const [answerRevealVisible, setAnswerRevealVisible] = useState(false);
   const [visibleQuestionText, setVisibleQuestionText] = useState("");
+  const [questionTypingComplete, setQuestionTypingComplete] = useState(false);
+  const [pendingQuestionTime, setPendingQuestionTime] = useState(0);
   const [socketReady, setSocketReady] = useState(false);
   const [soundMuted, setSoundMuted] = useState(false);
   const [volume, setVolume] = useState(100);
@@ -320,11 +322,13 @@ function QuizContent() {
             revealSoundPlayedRef.current = false;
             setScoreboardVisible(false);
             countdownSoundPlayedRef.current = false;
-            setTimeRemaining(
-              Number(
-                message.payload.time_remaining || question.time_limit_seconds,
-              ),
+            setPendingQuestionTime(
+              Number(message.payload.time_remaining) > 0
+                ? Number(message.payload.time_remaining)
+                : question.time_limit_seconds,
             );
+            setTimeRemaining(0);
+            setQuestionTypingComplete(false);
             setCountdown(null);
           }
           if (
@@ -362,7 +366,9 @@ function QuizContent() {
               setScoreboardVisible(false);
               countdownSoundPlayedRef.current = false;
               revealSoundPlayedRef.current = false;
-              setTimeRemaining(question.time_limit_seconds);
+              setPendingQuestionTime(question.time_limit_seconds);
+              setTimeRemaining(0);
+              setQuestionTypingComplete(false);
               setCountdown(null);
             }
           }
@@ -584,16 +590,21 @@ function QuizContent() {
   useEffect(() => {
     if (!question) {
       queueMicrotask(() => setVisibleQuestionText(""));
+      queueMicrotask(() => setQuestionTypingComplete(false));
       return;
     }
     if (reduceMotion) {
-      queueMicrotask(() =>
-        setVisibleQuestionText(question.prompt_text),
-      );
+      queueMicrotask(() => {
+        setVisibleQuestionText(question.prompt_text);
+        setQuestionTypingComplete(true);
+      });
       return;
     }
 
-    queueMicrotask(() => setVisibleQuestionText(""));
+    queueMicrotask(() => {
+      setVisibleQuestionText("");
+      setQuestionTypingComplete(false);
+    });
     let characterIndex = 0;
     const typingTimer = window.setInterval(() => {
       characterIndex += 1;
@@ -625,11 +636,27 @@ function QuizContent() {
       }
       if (characterIndex >= question.prompt_text.length) {
         window.clearInterval(typingTimer);
+        setQuestionTypingComplete(true);
       }
     }, 18);
 
     return () => window.clearInterval(typingTimer);
   }, [question, reduceMotion]);
+
+  useEffect(() => {
+    if (
+      !question ||
+      scoreboardVisible ||
+      !questionTypingComplete ||
+      pendingQuestionTime <= 0
+    ) return;
+
+    const timer = window.setTimeout(() => {
+      setTimeRemaining(pendingQuestionTime);
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [pendingQuestionTime, question, questionTypingComplete, scoreboardVisible]);
 
   useEffect(() => {
     const isWaiting = !question && !scoreboardVisible;

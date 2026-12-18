@@ -137,6 +137,8 @@ function SoloPlayContent() {
   const [timedOut, setTimedOut] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [visibleQuestionText, setVisibleQuestionText] = useState("");
+  const [questionTypingComplete, setQuestionTypingComplete] = useState(false);
+  const [countdownActive, setCountdownActive] = useState(false);
   const [score, setScore] = useState(0);
   const [answerPoints, setAnswerPoints] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
@@ -297,7 +299,7 @@ function SoloPlayContent() {
         }
         setArena(result);
         setRoundQuestions(result.questions);
-        setTimeRemaining(result.questions[0].time_limit_seconds);
+        setTimeRemaining(0);
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
@@ -339,15 +341,24 @@ function SoloPlayContent() {
 
   useEffect(() => {
     if (!question || !hasStarted || initialCountdown !== null) {
-      queueMicrotask(() => setVisibleQuestionText(""));
+      queueMicrotask(() => {
+        setVisibleQuestionText("");
+        setQuestionTypingComplete(false);
+      });
       return;
     }
     if (reduceMotion) {
-      queueMicrotask(() => setVisibleQuestionText(question.prompt_text));
+      queueMicrotask(() => {
+        setVisibleQuestionText(question.prompt_text);
+        setQuestionTypingComplete(true);
+      });
       return;
     }
 
-    queueMicrotask(() => setVisibleQuestionText(""));
+    queueMicrotask(() => {
+      setVisibleQuestionText("");
+      setQuestionTypingComplete(false);
+    });
     let characterIndex = 0;
     const typingTimer = window.setInterval(() => {
       characterIndex += 1;
@@ -386,6 +397,7 @@ function SoloPlayContent() {
 
       if (characterIndex >= question.prompt_text.length) {
         window.clearInterval(typingTimer);
+        setQuestionTypingComplete(true);
       }
     }, 18);
 
@@ -397,6 +409,31 @@ function SoloPlayContent() {
       !question ||
       !hasStarted ||
       initialCountdown !== null ||
+      !questionTypingComplete
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setTimeRemaining(activeTimeLimit ?? 0);
+      setCountdownActive(true);
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    activeTimeLimit,
+    hasStarted,
+    initialCountdown,
+    question,
+    questionTypingComplete,
+  ]);
+
+  useEffect(() => {
+    if (
+      !question ||
+      !hasStarted ||
+      initialCountdown !== null ||
+      !countdownActive ||
       selectedAnswer !== null ||
       timedOut ||
       finished
@@ -438,6 +475,7 @@ function SoloPlayContent() {
     return () => window.clearInterval(timer);
   }, [
     activeTimeLimit,
+    countdownActive,
     finished,
     hasStarted,
     initialCountdown,
@@ -614,7 +652,8 @@ function SoloPlayContent() {
     setAnswerPoints(0);
     setElapsedQuestionSeconds(0);
     setTimedOut(false);
-    setTimeRemaining(getTimerLimit(timerMode) ?? 0);
+    setCountdownActive(false);
+    setTimeRemaining(0);
     countdownSoundPlayedRef.current = false;
     timeoutSoundPlayedRef.current = false;
   };
@@ -631,7 +670,8 @@ function SoloPlayContent() {
     setElapsedQuestionSeconds(0);
     setHasStarted(true);
     setInitialCountdown(3);
-    setTimeRemaining(getTimerLimit(timerMode) ?? 0);
+    setCountdownActive(false);
+    setTimeRemaining(0);
   };
 
   const retryMissedQuestions = () => {
@@ -660,7 +700,8 @@ function SoloPlayContent() {
     setFinished(false);
     setHasStarted(true);
     setInitialCountdown(null);
-    setTimeRemaining(getTimerLimit(timerMode) ?? 0);
+    setCountdownActive(false);
+    setTimeRemaining(0);
     countdownSoundPlayedRef.current = false;
     timeoutSoundPlayedRef.current = false;
   };
